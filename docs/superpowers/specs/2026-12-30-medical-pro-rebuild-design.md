@@ -40,15 +40,17 @@ It also has to be honest about bad output. Today:
 
 ## What people see
 
-**Two areas.** The consultation on the left, as numbered turns. The note on the right, under Subjective, Objective, Assessment and Plan. On narrow screens the note comes first, and the source appears under the line you select.
+**The whole screen shows talk turning into a note.** The consultation is on the left as speech bubbles. The note is on the right as four solid blocks of colour, each with a giant letter: S coral, O sky blue, A yellow, P green. Every sentence the note uses flows into its block as a band of that colour. On narrow screens the blocks come first, and the source appears under the line you pick.
 
-**Selecting a note line** highlights its turns in yellow and draws a yellow band joining the two. The first line with a source is selected when a note opens, so the idea is visible without a click.
+**Picking a note line** fills its bubbles with the block's colour and fades the other bands. Picking it again shows them all.
+
+**The headline is the result,** in very large type.
 
 | Note state | Shown as | Copy and Save |
 |---|---|---|
-| Every line has a source | "Every line has a source" | On |
-| Some lines have none | "2 lines to check"; each is marked "Check this: no source in the consultation" | On; the copied text keeps a "[Check: no source]" mark on those lines |
-| Cut off, or a section is missing | "Incomplete note", with the reason | Off |
+| Every line has a source | "Every line has a source." | On |
+| Some lines have none | "One line has no source."; the line sits in a white box marked "No source given. Check it.", with no band | On; the copied text keeps a "[Check: no source]" mark on those lines |
+| Cut off, or a section is missing | "This note is incomplete.", the reason, and a torn edge where it stopped | Off |
 
 "Not documented" lines need no source and aren't flagged.
 
@@ -56,7 +58,7 @@ It also has to be honest about bad output. Today:
 
 **Browser demo:** opens on the first sample. Three samples, all made-up patients: a complete note, one with a line to check, and one cut short. No Generate button; a line says live notes are in the desktop app.
 
-**Look:** ballpoint-blue headings and actions, highlighter yellow for sources only, dark pink for problems, white note on a blue-grey background. Atkinson Hyperlegible, a free typeface designed for low vision, bundled with the app. Problems are always written in words, never shown by colour alone. Everything works by keyboard.
+**Look:** deep green background, off-white text, and the four section colours, which are used only for their sections. Schibsted Grotesk, a free typeface, bundled with the app. When a note opens, the bands pour across once; this is skipped if the visitor has asked for less motion. Problems are always written in words, never shown by colour alone. Everything works by keyboard. Mark rejected a first, plainer version as empty.
 
 ## How it works
 
