@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Medical-Pro mock-up</title>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--ground:#dce4ea;--paper:#fff;--text:#1a2033;--soft:#4d576b;--pen:#2438a6;--marker:#ffe75c;--check:#a81e4d;--check-bg:#fde8ef;--line:#b5c1cc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--text);font:17px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif;height:100vh;display:grid;grid-template-rows:auto auto 1fr}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--pen);outline-offset:2px}
+header{display:flex;align-items:baseline;gap:20px;padding:20px 32px 12px;flex-wrap:wrap}
+h1{font-size:28px;line-height:1.1;margin:0;color:var(--pen)}
+header p{margin:0;color:var(--soft)}
+.samples{display:flex;gap:4px 24px;padding:0 32px 14px;flex-wrap:wrap}
+.samples button{background:none;border:0;border-bottom:3px solid transparent;padding:6px 0;min-height:44px}
+.samples button[aria-pressed=true]{border-color:var(--pen);font-weight:700}
+main{position:relative;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:88px;min-height:0;padding-left:32px}
+section{min-height:0;display:flex;flex-direction:column}
+.scroll{overflow:auto;flex:1;min-height:0}
+h2{font-size:20px;margin:0}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:60px}
+.turn{display:grid;grid-template-columns:28px 1fr;padding:7px 12px 7px 0;border-radius:4px}
+.turn .n{color:var(--soft);font-size:14px;padding:2px 0 0 6px}
+.turn b{color:var(--soft)}
+.turn.lit{background:var(--marker)}.turn.lit b,.turn.lit .n{color:var(--text)}
+.note{background:var(--paper);padding:0 32px;z-index:2}
+.note .scroll{margin-left:-10px;padding-left:10px}
+.note h3{font-size:18px;color:var(--pen);margin:12px 0 0}
+.stmt{display:block;width:100%;text-align:left;background:none;border:0;padding:5px 10px;margin-left:-10px;border-radius:4px}
+.stmt:hover{background:#eef2f6}
+.stmt[aria-pressed=true]{background:var(--marker)}
+.stmt.flag{background:var(--check-bg)}
+.stmt.flag strong{color:var(--check);display:block;font-size:15px}
+.none{padding:5px 0;color:var(--soft);margin:0}
+.quote{display:none}
+.status{font-weight:700}.status.bad{color:var(--check)}
+.foot{border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:14px 0;color:var(--soft);font-size:15px}
+.foot button,.edit{border:1px solid var(--pen);background:none;color:var(--pen);border-radius:6px;padding:8px 16px;min-height:44px}
+.foot .main{background:var(--pen);color:#fff}
+.foot button:disabled{background:#e8ecf0;border-color:var(--line);color:var(--soft);cursor:not-allowed}
+.cut{border-left:4px solid var(--check);background:var(--check-bg);padding:12px 16px;margin:14px 0}
+svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+@media(max-width:820px){
+ body{display:block;height:auto}header,.samples{padding-left:18px;padding-right:18px}header{padding-top:16px}
+ main{display:flex;flex-direction:column-reverse;gap:0;padding:0}svg{display:none}
+ .stmt{min-height:44px}.note{padding:0 18px}.talk{padding:8px 18px 24px}.scroll{overflow:visible}
+ .stmt[aria-pressed=true]+.quote{display:block;margin:2px 0 8px;padding:8px 12px;border-left:4px solid var(--marker)}
+}
+</style>
+</head>
+<body>
+<header><h1>Medical-Pro</h1><p>Drafts a clinical note and shows where each line came from.</p></header>
+<nav class="samples" aria-label="Sample consultations"></nav>
+<main>
+ <section class="talk"><div class="head"><h2>Consultation</h2><span style="color:var(--soft);font-size:15px">Made-up patient</span></div><div class="scroll" id="talk"></div></section>
+ <section class="note"><div class="head"><h2>Note</h2><span class="status" role="status"></span></div><div class="scroll" id="note"></div>
+ <div class="foot"><span>AI draft. A clinician must check it.</span><span><button id="save">Save</button> <button class="main" id="copy">Copy note</button></span></div></section>
+ <svg aria-hidden="true"><path fill="#ffe75c"/></svg>
+</main>
+<script>
+// Mock-up only: these notes were written by hand to show the design, not produced by the AI.
+const S=[
+{name:"Dry cough",turns:["Doctor: What brings you in today?","Patient: I've had this cough for two weeks. It's dry, keeps me up at night.","Doctor: Any fever?","Patient: No, nothing like that. Temperature's been normal.","Doctor: Let me listen to your chest. Lungs are clear.","Doctor: I think this is viral. Rest, fluids, honey for the cough.","Patient: How long should it last?","Doctor: Usually 3 to 4 weeks. Call if it gets worse or you develop a fever."],
+note:{Subjective:[["Dry cough for two weeks, keeping the patient awake at night.",[2]],["No fever. Temperature has been normal.",[3,4]]],Objective:[["Lungs clear.",[5]],["Vital signs: Not documented"]],Assessment:[["Cough, likely viral.",[6]]],Plan:[["Rest, fluids, and honey for the cough.",[6]],["Expected to last 3 to 4 weeks. Call if it worsens or a fever develops.",[8]]]}},
+{name:"Child with a fever",turns:["Doctor: Tell me what's been happening with Amani.","Mother: She's had a fever since yesterday, and she keeps pulling her right ear.","Doctor: Is she eating and drinking?","Mother: Drinking, yes. Not eating much.","Doctor: Her temperature is 38.4. The right eardrum is red.","Doctor: It's a middle ear infection. Give paracetamol for the pain and bring her back in two days."],
+note:{Subjective:[["Fever since yesterday, pulling at her right ear. History from her mother.",[2]],["Drinking, but eating little.",[3,4]]],Objective:[["Temperature 38.4. Right eardrum red.",[5]]],Assessment:[["Middle ear infection, right side.",[5,6]]],Plan:[["Paracetamol for pain. Review in two days.",[6]],["No known drug allergies.",[]]]}},
+{name:"Note cut short",cut:true,turns:["Doctor: How have you been since we changed your tablets?","Patient: Better. Fewer headaches. I missed maybe two doses.","Doctor: Today it's 138 over 86, down from 152 over 94.","Doctor: That's improving. Stay on the same dose.","Doctor: Cut down on salt, and come back in four weeks with your home readings."],
+note:{Subjective:[["Fewer headaches since the tablets were changed.",[1,2]],["Missed about two doses.",[2]]],Objective:[["Blood pressure 138/86, down from 152/94.",[3]]],Assessment:[["Blood pressure improving.",[4]]],Plan:[["Stay on the same dose.",[4]]]}}];
+const $=q=>document.querySelector(q),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e};
+let cur;
+S.forEach((s,i)=>{const b=el("button","",s.name);b.onclick=()=>show(i);$(".samples").append(b)});
+function show(i){
+ const s=S[i];cur=null;
+ document.querySelectorAll(".samples button").forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
+ $("#talk").replaceChildren(...s.turns.map((t,n)=>{const d=el("div","turn"),[who,...r]=t.split(": "),p=el("span");p.append(el("b","",who+": "),r.join(": "));d.append(el("span","n",String(n+1)),p);return d}));
+ const box=$("#note");box.replaceChildren();let flags=0,first;
+ if(s.cut)box.append(el("div","cut","The AI stopped before finishing this note, so the plan may be missing steps. Copy and Save are off. Try again, or shorten the consultation."));
+ for(const [h,rows] of Object.entries(s.note)){
+  box.append(el("h3","",h));
+  for(const [t,src] of rows){
+   if(!src){box.append(el("p","none",t));continue}
+   const b=el("button","stmt",t);b.setAttribute("aria-pressed",false);
+   if(src.length){b.onclick=()=>pick(b,src);first??=[b,src]}
+   else{flags++;b.classList.add("flag");b.prepend(el("strong","","Check this: no source in the consultation"));b.onclick=()=>pick(b,src)}
+   box.append(b);
+   if(src.length)box.append(el("div","quote",src.map(n=>s.turns[n-1]).join(" ")));
+  }}
+ const st=$(".status");st.textContent=s.cut?"Incomplete note":flags?flags+" line to check":"Every line has a source";st.classList.toggle("bad",!!(s.cut||flags));
+ $("#copy").disabled=$("#save").disabled=!!s.cut;$("#copy").textContent="Copy note";
+ pick(...first);
+}
+function pick(b,src){
+ document.querySelectorAll(".stmt").forEach(x=>x.setAttribute("aria-pressed",x===b&&src.length>0));
+ [...$("#talk").children].forEach((d,i)=>d.classList.toggle("lit",src.includes(i+1)));
+ cur=src.length?b:null;if(innerWidth>820)$(".turn.lit")?.scrollIntoView({block:"nearest"});ribbon();
+}
+function ribbon(){
+ const p=$("svg path"),lit=[...document.querySelectorAll(".turn.lit")];
+ if(!cur||!lit.length||innerWidth<=820)return p.setAttribute("d","");
+ const o=$("main").getBoundingClientRect(),a=lit[0].getBoundingClientRect(),z=lit.at(-1).getBoundingClientRect(),n=cur.getBoundingClientRect();
+ const x1=a.right-o.left-3,x2=n.left-o.left+3,m=(x1+x2)/2,t1=a.top-o.top,b1=z.bottom-o.top,t2=n.top-o.top,b2=n.bottom-o.top;
+ $("svg").style.zIndex=3;
+ p.setAttribute("d",`M${x1} ${t1}C${m} ${t1} ${m} ${t2} ${x2} ${t2}L${x2} ${b2}C${m} ${b2} ${m} ${b1} ${x1} ${b1}Z`);
+}
+$("#copy").onclick=e=>e.target.textContent="Copied";
+addEventListener("resize",ribbon);document.querySelectorAll(".scroll").forEach(x=>x.addEventListener("scroll",ribbon));
+document.fonts.ready.then(ribbon);show(0);
+</script>
+</body>
+</html>
