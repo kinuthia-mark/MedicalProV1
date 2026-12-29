@@ -1,6 +1,6 @@
 # Medical-Pro rebuild: design
 
-Status: direction approved by Mark on 30 December 2026. This document and the mock-up (`docs/mockups/app.html`) are waiting for his approval.
+Status: approved by Mark on 30 December 2026, with the mock-up (`docs/mockups/app.html`).
 
 ## Intent
 
