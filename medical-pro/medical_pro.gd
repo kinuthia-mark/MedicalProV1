@@ -37,6 +37,9 @@ var _note := {}
 var _narrow := false
 # One entry per band: which turn and statement it joins, and which slice of each.
 var _joins: Array[Dictionary] = []
+# Kept here because the browser's callbacks stop working once Godot frees them.
+var _on_web_copied := JavaScriptBridge.create_callback(func(_args): show_copy_result(true))
+var _on_web_refused := JavaScriptBridge.create_callback(func(_args): show_copy_result(false))
 
 @onready var scroll: ScrollContainer = %Scroll
 @onready var bands: FlowBands = %Bands
@@ -309,6 +312,15 @@ func _fit_width() -> void:
 		block.set_narrow(_narrow)
 	for bubble in bubbles:
 		bubble.set_narrow(_narrow)
+	_let_swipes_through()
+
+
+## Buttons and panels keep touches to themselves by default, so a swipe that
+## starts on one would not scroll the page. The text box scrolls itself.
+func _let_swipes_through() -> void:
+	for control: Control in scroll.get_child(0).find_children("*", "Control", true, false):
+		if control.mouse_filter == MOUSE_FILTER_STOP and control != input_field:
+			control.mouse_filter = MOUSE_FILTER_PASS
 
 
 ## Keeps the buttons on one row when there is room. Deferred, because a button
@@ -436,8 +448,23 @@ func _fail(message: String) -> void:
 
 
 func _on_copy_pressed() -> void:
-	DisplayServer.clipboard_set(Soap.note_as_text(_note))
-	copy_button.text = "Copied"
+	var text := Soap.note_as_text(_note)
+	if not OS.has_feature("web"):
+		DisplayServer.clipboard_set(text)
+		show_copy_result(true)
+		return
+	# Godot's own web clipboard call hides a refusal, so ask the browser directly.
+	var clipboard: JavaScriptObject = JavaScriptBridge.get_interface("navigator").clipboard
+	if clipboard == null:
+		show_copy_result(false)
+		return
+	clipboard.writeText(text).then(_on_web_copied, _on_web_refused)
+
+
+func show_copy_result(copied: bool) -> void:
+	copy_button.text = "Copied" if copied else "Copy note"
+	if not copied:
+		subline_label.text = "Nothing was copied. The browser blocked it, so use Save instead."
 
 
 func _on_save_pressed() -> void:

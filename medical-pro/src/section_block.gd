@@ -14,9 +14,19 @@ const HINTS := {
 
 # The torn bottom edge, as (share of the width, distance up from the bottom).
 const TEAR: Array[Vector2] = [
-	Vector2(1, 34), Vector2(.92, 0), Vector2(.84, 30), Vector2(.75, 4), Vector2(.66, 36),
-	Vector2(.57, 0), Vector2(.48, 28), Vector2(.39, 2), Vector2(.3, 34), Vector2(.21, 0),
-	Vector2(.12, 30), Vector2(.05, 6), Vector2(0, 32),
+	Vector2(1, 34),
+	Vector2(.92, 0),
+	Vector2(.84, 30),
+	Vector2(.75, 4),
+	Vector2(.66, 36),
+	Vector2(.57, 0),
+	Vector2(.48, 28),
+	Vector2(.39, 2),
+	Vector2(.3, 34),
+	Vector2(.21, 0),
+	Vector2(.12, 30),
+	Vector2(.05, 6),
+	Vector2(0, 32),
 ]
 
 var torn := false

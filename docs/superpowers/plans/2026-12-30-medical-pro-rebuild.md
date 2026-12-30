@@ -175,11 +175,13 @@ func _test_split_turns() -> void:
 
 **Files:** Create `medical-pro/export_presets.cfg`; modify `medical-pro/.gitignore`, `.github/workflows/ci.yml`
 
-- [ ] **Step 1:** Add a "Web" preset: threads off, `samples/*.json` included, `tests/` and `tools/` excluded.
-- [ ] **Step 2:** Export locally with `godot --headless --path medical-pro --export-release Web ../build/web/index.html`. Expected: `index.html`, `.wasm` and `.pck` exist. Add `build/` to a root `.gitignore`.
-- [ ] **Step 3:** Serve `build/web` locally and try it in a browser at 1280x760 and 375x812: all three samples, picking lines, Tab and Enter, Copy, Save downloads a file, no console errors, no requests to Google. Record the download size and time to first screen.
-- [ ] **Step 4:** In CI, run the UI tests, export the web build, and fail if any built file contains `AIza`. Add a `deploy` job for `main` only, using GitHub's Pages actions.
-- [ ] **Step 5:** Commit "Build and publish the browser demo".
+- [x] **Step 1:** Add a "Web" preset: threads off, `samples/*.json` included, `tests/` and `tools/` excluded.
+- [x] **Step 2:** Export locally with `godot --headless --path medical-pro --export-release Web ../build/web/index.html`. Expected: `index.html`, `.wasm` and `.pck` exist. Add `build/` to a root `.gitignore`.
+- [x] **Step 3:** Serve `build/web` locally and try it in a browser at 1280x760 and 375x812: all three samples, picking lines, Tab and Enter, Copy, Save downloads a file, no console errors, no requests to Google. Record the download size and time to first screen.
+- [x] **Step 4:** In CI, run the UI tests, export the web build, and fail if any built file contains `AIza`. Add a `deploy` job for `main` only, using GitHub's Pages actions.
+- [x] **Step 5:** Commit "Build and publish the browser demo".
+
+**Result (30 Dec):** 37.7 MB on disk, 9.6 MB compressed. First screen in Chrome from this laptop: 3.7 s. Contacts only its own site. The browser test found two bugs, both fixed with a test: Copy said "Copied" when the browser had refused, and a swipe that began on a note line did not scroll. Phone checked at 375x812 with a 3x screen and simulated touches, not on a real phone. The CI job has not run yet, because nothing is pushed. Pages must be on, with GitHub Actions as its source, before the merge, or the publish job fails.
 
 ### Task 7: README and release
 

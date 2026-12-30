@@ -42,8 +42,14 @@ jobs:
             exit 1
           fi
 
-      - name: Unit tests (headless)
-        run: ./godot --headless --path medical-pro --script res://tests/run_tests.gd
+      # A script error can end a test early without failing it, so look for those too.
+      - name: Logic and screen tests (headless)
+        run: |
+          set -o pipefail
+          for tests in run_tests run_ui_tests; do
+            ./godot --headless --path medical-pro --script "res://tests/$tests.gd" 2>&1 | tee tests.log
+            if grep "SCRIPT ERROR" tests.log; then exit 1; fi
+          done
 
       # A real renderer is needed for a screenshot, so run under a virtual
       # display with Mesa's software OpenGL.
@@ -59,3 +65,43 @@ jobs:
         with:
           name: app-screenshot
           path: app.png
+
+      - name: Export the browser demo
+        run: |
+          pack="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/$pack"
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION/-/.}"
+          mkdir -p "$templates" build/web
+          unzip -q -j "$pack" templates/version.txt templates/web_nothreads_release.zip -d "$templates"
+          rm "$pack"
+          ./godot --headless --path medical-pro --export-release Web ../build/web/index.html
+          test -s build/web/index.html && test -s build/web/index.wasm && test -s build/web/index.pck
+
+      - name: Check that no API key was built in
+        run: |
+          if grep -rla "AIza" build/web; then
+            echo "::error::A built file contains something that looks like a Google API key"
+            exit 1
+          fi
+
+      - name: Upload the demo for Pages
+        if: github.event_name == 'push'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  # Pushes only run on main, so pull requests build the demo but never publish it.
+  deploy:
+    name: Publish the browser demo
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: gdscript
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

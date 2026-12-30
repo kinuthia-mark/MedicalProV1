@@ -33,6 +33,7 @@ func _initialize() -> void:
 	await _test_keyboard()
 	await _test_no_key()
 	await _test_demo()
+	await _test_copy_result()
 	await _test_real_samples_fit()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -135,6 +136,11 @@ func _test_phone_layout() -> void:
 	check(not app.bands.visible, "no bands")
 	for control: Control in [last_block, first_bubble, app.headline_label, app.copy_button]:
 		check(control.get_global_rect().end.x <= 375.5, control.name + " fits the width")
+	var stuck: Array = app.scroll.get_child(0).find_children("*", "Control", true, false).filter(
+		func(control): return control.mouse_filter == Control.MOUSE_FILTER_STOP
+	)
+	stuck.erase(app.input_field)
+	check(stuck.is_empty(), "a swipe can start on anything (%d in the way)" % stuck.size())
 	check(app.blocks[0].quote_text() == "", "no source shown yet")
 	app.pick(0)
 	await settle()
@@ -314,6 +320,18 @@ func _test_demo() -> void:
 		check(app.sample_buttons[1].has_focus(), "keeps the keyboard on the sample")
 		var pressed: Array = app.sample_buttons.map(func(button): return button.button_pressed)
 		check(pressed == [false, true, false], "only one sample is marked")
+
+
+## A browser can refuse the clipboard, and pasting an older note would be unsafe.
+func _test_copy_result() -> void:
+	print("Copy result")
+	var app := await open_app(1280, 760)
+	await show_answer(app, Soap.EXAMPLE_TRANSCRIPT, COUGH)
+	app.show_copy_result(true)
+	check(app.copy_button.text == "Copied", "says so when the note was copied")
+	app.show_copy_result(false)
+	check(app.copy_button.text == "Copy note", "never says Copied when it was refused")
+	check(app.subline_label.text.begins_with("Nothing was copied."), "and says what happened")
 
 
 func _test_real_samples_fit() -> void:
