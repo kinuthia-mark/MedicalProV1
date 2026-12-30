@@ -213,7 +213,8 @@ func _test_incomplete_notes() -> void:
 	check(Soap.headline(cut) == "This note is incomplete.", "incomplete headline wins")
 	check(Soap.parse_note(GOOD, 8, "SAFETY").incomplete == "stopped", "any other reason")
 	check(
-		Soap.parse_note(GOOD.replace("\nEND", ""), 8, "STOP").incomplete == "stopped", "no end marker"
+		Soap.parse_note(GOOD.replace("\nEND", ""), 8, "STOP").incomplete == "stopped",
+		"no end marker"
 	)
 	check(
 		Soap.parse_note(GOOD.replace("A | Viral | 6\n", ""), 8, "STOP").incomplete == "missing",
