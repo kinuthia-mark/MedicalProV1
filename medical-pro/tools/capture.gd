@@ -58,6 +58,8 @@ func _initialize() -> void:
 		_:
 			_show(app, CHILD, CHILD_NOTE, "STOP")
 	if args[4]:
+		# Pick as a person would, once the page has settled.
+		await create_timer(0.3).timeout
 		app.pick(int(args[4]))
 
 	# Long enough for the bands to finish pouring.
