@@ -130,13 +130,14 @@ func _test_split_turns() -> void:
 - `flow_bands.gd`: `links: Array[Dictionary]`, each `{from: Rect2, to: Rect2, color: Color, statement: int}`; `selected: int` (`-1` for none); `static band_points(from: Rect2, to: Rect2) -> PackedVector2Array`
 - Scene root: `show_note(turns: Array, note: Dictionary)`, `pick(statement_index: int)`; picking the same line twice clears it
 
-- [ ] **Step 1: Write failing UI tests** (headless, instantiate `control.tscn`, wait two frames): four blocks and eight bubbles for the cough example; no band for a flagged or "Not documented" statement; `pick(0)` lights exactly bubble 2, and again lights none; at 375 px wide the blocks come before the bubbles, bands are hidden, and picking shows the source text inside the block; with 60 turns, after scrolling to the end, every band's start is within 1 px of its bubble's right edge; `band_points` starts and ends exactly on the two rectangles.
-- [ ] **Step 2:** Run `godot --headless --path medical-pro --script res://tests/run_ui_tests.gd`. Expected: fails to load the new scripts.
-- [ ] **Step 3:** Build the screen to match the mock-up. Use the Compatibility renderer everywhere, a 1280x760 default window, and one scroll area holding both sides and the bands. Below 900 logical px use the stacked layout. On the web set `content_scale_factor` from `DisplayServer.screen_get_scale()`, so phone text isn't tiny. Note lines are `Button`s with a visible focus outline. When several statements share a turn, or several turns a statement, split the edge evenly, as the mock-up does.
-- [ ] **Step 4:** Add the opening pour (0.9 s, once per note). Skip it in the browser when `prefers-reduced-motion` is set.
-- [ ] **Step 5:** Copy the font from `Social-intelligence` and add its OFL licence file. Confirm Godot renders weights 500 and 900.
-- [ ] **Step 6:** Run both test files. Expected: `0 failed`. Render the three states at 1280x760 and 375x812 with `tools/capture.gd` and compare each with the mock-up by eye.
-- [ ] **Step 7:** Commit "Redesign the screen around the four note sections".
+- [x] **Step 1: Write failing UI tests** (headless, instantiate `control.tscn`, wait two frames): four blocks and eight bubbles for the cough example; no band for a flagged or "Not documented" statement; `pick(0)` lights exactly bubble 2, and again lights none; at 375 px wide the blocks come before the bubbles, bands are hidden, and picking shows the source text inside the block; with 60 turns, after scrolling to the end, every band's start is within 1 px of its bubble's right edge; `band_points` starts and ends exactly on the two rectangles.
+- [x] **Step 2:** Run `godot --headless --path medical-pro --script res://tests/run_ui_tests.gd`. Expected: fails to load the new scripts.
+- [x] **Step 3:** Build the screen to match the mock-up. Use the Compatibility renderer everywhere, a 1280x760 default window, and one scroll area holding both sides and the bands. Below 900 logical px use the stacked layout. On the web set `content_scale_factor` from `DisplayServer.screen_get_scale()`, so phone text isn't tiny. Note lines are `Button`s with a visible focus outline. When several statements share a turn, or several turns a statement, split the edge evenly, as the mock-up does.
+- [x] **Step 4:** Add the opening pour (0.9 s, once per note). Skip it in the browser when `prefers-reduced-motion` is set.
+- [x] **Step 5:** Copy the font from `Social-intelligence` and add its OFL licence file. Confirm Godot renders weights 500 and 900.
+- [x] **Step 6:** Run both test files. Expected: `0 failed`. Render the three states at 1280x760 and 375x812 with `tools/capture.gd` and compare each with the mock-up by eye.
+- [x] **Added while building:** the note stays in view while a long consultation scrolls beside it, and picking a line scrolls its source into view.
+- [x] **Step 7:** Commit "Redesign the screen around the four note sections".
 
 ### Task 4: Keep each note with its own consultation
 
@@ -150,11 +151,11 @@ func _test_split_turns() -> void:
 | GENERATING | Locked | Cancel |
 | NOTE | Numbered bubbles | Edit consultation, Save, Copy note |
 
-- [ ] **Step 1: Write failing tests:** `receive` in EDITING leaves no note on screen; Cancel returns to EDITING with the text kept; a good reply gives NOTE with Copy and Save on; a `MAX_TOKENS` reply gives NOTE with both disabled; an empty, blocked or non-200 reply returns to EDITING with the text kept and the error shown; "Edit consultation" removes the note; with no key, Generate is disabled and the message shows where to put it.
-- [ ] **Step 2:** Run the UI tests. Expected: the new checks fail.
-- [ ] **Step 3:** Implement. The turns sent are stored at request time and the note is drawn from that copy, never from the text box. Cancel calls `cancel_request()`, and `receive` also ignores anything outside GENERATING.
-- [ ] **Step 4:** Run both test files. Expected: `0 failed`.
-- [ ] **Step 5:** Commit "Tie every note to the consultation it came from".
+- [x] **Step 1: Write failing tests:** `receive` in EDITING leaves no note on screen; Cancel returns to EDITING with the text kept; a good reply gives NOTE with Copy and Save on; a `MAX_TOKENS` reply gives NOTE with both disabled; an empty, blocked or non-200 reply returns to EDITING with the text kept and the error shown; "Edit consultation" removes the note; with no key, Generate is disabled and the message shows where to put it.
+- [x] **Step 2:** Run the UI tests. Expected: the new checks fail.
+- [x] **Step 3:** Implement. The turns sent are stored at request time and the note is drawn from that copy, never from the text box. Cancel calls `cancel_request()`, and `receive` also ignores anything outside GENERATING.
+- [x] **Step 4:** Run both test files. Expected: `0 failed`.
+- [x] **Step 5:** Commit "Tie every note to the consultation it came from".
 
 ### Task 5: Real samples and the browser demo
 

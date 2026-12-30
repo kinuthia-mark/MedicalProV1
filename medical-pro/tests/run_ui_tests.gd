@@ -20,12 +20,18 @@ var _viewport: SubViewport
 
 
 func _initialize() -> void:
+	# A made-up key, so the app starts ready. These tests never send anything.
+	OS.set_environment(Soap.KEY_ENV_VAR, "test-key")
 	_test_band_points()
 	await _test_note_layout()
 	await _test_picking()
 	await _test_phone_layout()
 	await _test_long_consultation()
 	await _test_incomplete_note()
+	await _test_note_stays_with_its_talk()
+	await _test_failed_replies()
+	await _test_keyboard()
+	await _test_no_key()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -143,9 +149,14 @@ func _test_long_consultation() -> void:
 		var bubble: Rect2 = app.bubbles[app.sources_of(link.statement)[0] - 1].get_global_rect()
 		check(absf(link.from.end.x - bubble.end.x) < 1.0, "band stays on its bubble's edge")
 		check(absf(link.from.position.y - bubble.position.y) < 1.0, "band stays level with it")
+	var screen := Rect2(0, 0, 1280, 760)
+	for block: Control in app.blocks:
+		check(screen.encloses(block.get_global_rect()), block.name + " stays in view")
 	app.pick(0)
 	await settle()
-	check(app.blocks[0].quote_text() != "", "a source scrolled off screen is quoted instead")
+	check(screen.encloses(app.bubbles[0].get_global_rect()), "picking brings the source into view")
+	check(screen.intersects(app.blocks[0].statement_rect(0)), "and keeps the line in view")
+	check(app.blocks[0].quote_text() == "", "so it is not repeated under the line")
 
 
 func _test_incomplete_note() -> void:
@@ -158,3 +169,101 @@ func _test_incomplete_note() -> void:
 	await show_answer(app, Soap.EXAMPLE_TRANSCRIPT, COUGH)
 	check(not app.copy_button.disabled, "a finished note can be copied")
 	check(app.blocks.all(func(b): return not b.torn), "and has no tear")
+
+
+## A Gemini response with this answer, as the bytes the app receives.
+func reply(answer: String, reason := "STOP") -> PackedByteArray:
+	var candidate := {"content": {"parts": [{"text": answer}]}, "finishReason": reason}
+	return JSON.stringify({"candidates": [candidate]}).to_utf8_buffer()
+
+
+func _test_note_stays_with_its_talk() -> void:
+	print("a note stays with its consultation")
+	var app := await open_app(1280, 760)
+	check(app.state == app.State.EDITING, "starts in the editor")
+	app.receive(OK, 200, reply(COUGH))
+	check(app.state == app.State.EDITING, "a reply nobody is waiting for is ignored")
+	check(app.bubbles.is_empty(), "and shows no note")
+	check(not app.begin(), "an empty consultation is not sent")
+
+	app.input_field.text = Soap.EXAMPLE_TRANSCRIPT
+	check(app.begin(), "a consultation can be sent")
+	check(app.state == app.State.GENERATING, "waits for the reply")
+	check(not app.input_field.editable, "the text is locked while waiting")
+	check(app.cancel_button.visible and not app.generate_button.visible, "only Cancel is offered")
+	app.cancel()
+	check(app.state == app.State.EDITING and app.input_field.editable, "Cancel unlocks the text")
+	check(app.input_field.text == Soap.EXAMPLE_TRANSCRIPT, "and keeps it")
+	app.input_field.text = "Patient: A different person."
+	app.receive(OK, 200, reply(COUGH))
+	check(app.bubbles.is_empty(), "a reply that lands after Cancel is ignored")
+
+	app.input_field.text = Soap.EXAMPLE_TRANSCRIPT
+	app.begin()
+	# Even if the text changed, the note must be shown beside what was sent.
+	app.input_field.text = "Patient: A different person."
+	app.receive(OK, 200, reply(COUGH))
+	await settle()
+	check(app.state == app.State.NOTE and app.bubbles.size() == 8, "shown beside what was sent")
+	check(not app.input_field.is_visible_in_tree(), "the text cannot be edited under a note")
+	check(not app.copy_button.disabled and not app.save_button.disabled, "can be copied and saved")
+	app.receive(OK, 200, reply("S | Someone else | 1\nEND"))
+	check(app.blocks[0].has_statement(1), "a second reply does not replace the note")
+	app.show_editor()
+	await settle()
+	check(app.bubbles.is_empty() and app.bands.links.is_empty(), "editing removes the note")
+
+
+func _test_failed_replies() -> void:
+	print("failed replies")
+	var app := await open_app(1280, 760)
+	app.input_field.text = Soap.EXAMPLE_TRANSCRIPT
+	var refused := '{"promptFeedback": {"blockReason": "SAFETY"}}'.to_utf8_buffer()
+	var cases := [
+		[HTTPRequest.RESULT_TIMEOUT, 0, PackedByteArray(), "timed out"],
+		[OK, 429, PackedByteArray(), "rate limit"],
+		[OK, 200, refused, "refused"],
+		[OK, 200, reply("", "SAFETY"), "SAFETY"],
+		[OK, 200, "not json".to_utf8_buffer(), "without writing a note"],
+	]
+	for case: Array in cases:
+		app.begin()
+		app.receive(case[0], case[1], case[2])
+		check(app.state == app.State.EDITING, "back to the editor: " + case[3])
+		check(app.subline_label.text.contains(case[3]), "says why: " + case[3])
+		check(not app.generate_button.disabled, "can try again: " + case[3])
+	check(app.input_field.text == Soap.EXAMPLE_TRANSCRIPT, "the consultation is kept")
+	app.begin()
+	app.receive(OK, 200, reply(COUGH, "MAX_TOKENS"))
+	check(app.state == app.State.NOTE and app.copy_button.disabled, "a cut note can't be copied")
+
+
+func _test_keyboard() -> void:
+	print("keyboard")
+	var app := await open_app(1280, 760)
+	await show_answer(app, Soap.EXAMPLE_TRANSCRIPT, COUGH)
+	check(app.edit_button.has_focus(), "a new note puts the keyboard on its first button")
+	for i in 3:
+		await press(KEY_TAB)
+	await press(KEY_ENTER)
+	check(lit_bubbles(app) == [1], "Tab and Enter pick the first note line")
+
+
+func press(key: Key) -> void:
+	for down in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.pressed = down
+		_viewport.push_input(event)
+	await process_frame
+
+
+func _test_no_key() -> void:
+	print("no key")
+	OS.set_environment(Soap.KEY_ENV_VAR, "")
+	if FileAccess.file_exists(Soap.KEY_FILE):
+		print("  skip  a key file is saved on this computer")
+		return
+	var app := await open_app(1280, 760)
+	check(app.generate_button.disabled, "nothing can be sent")
+	check(app.subline_label.text.contains("gemini_api_key.txt"), "says where the key goes")

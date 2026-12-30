@@ -4,6 +4,8 @@ extends Control
 ## This script holds the app's states and wires the screen together. Building the
 ## request and reading the reply live in soap_logic.gd, so they can be tested alone.
 
+enum State { EDITING, GENERATING, NOTE }
+
 const Soap := preload("res://soap_logic.gd")
 const Style := preload("res://src/style.gd")
 const TurnBubble := preload("res://src/turn_bubble.gd")
@@ -13,6 +15,7 @@ const FlowBands := preload("res://src/flow_bands.gd")
 ## Below this width the note is stacked above the consultation, without bands.
 const NARROW_WIDTH := 900.0
 
+var state := State.EDITING
 var bubbles: Array[TurnBubble] = []
 var blocks: Array[SectionBlock] = []
 
@@ -31,6 +34,7 @@ var _joins: Array[Dictionary] = []
 @onready var example_button: Button = %ExampleButton
 @onready var template_picker: OptionButton = %TemplatePicker
 @onready var generate_button: Button = %GenerateButton
+@onready var cancel_button: Button = %CancelButton
 @onready var edit_button: Button = %EditButton
 @onready var save_button: Button = %SaveButton
 @onready var copy_button: Button = %CopyButton
@@ -45,6 +49,7 @@ func _ready() -> void:
 	_dress()
 	example_button.pressed.connect(func(): input_field.text = Soap.EXAMPLE_TRANSCRIPT)
 	generate_button.pressed.connect(_on_generate_pressed)
+	cancel_button.pressed.connect(cancel)
 	edit_button.pressed.connect(show_editor)
 	copy_button.pressed.connect(_on_copy_pressed)
 	save_button.pressed.connect(func(): save_dialog.popup_centered())
@@ -52,7 +57,9 @@ func _ready() -> void:
 	save_dialog.current_file = "soap-note.txt"
 	save_dialog.file_selected.connect(_on_save_path_chosen)
 	http_request.timeout = Soap.REQUEST_TIMEOUT_SECONDS
-	http_request.request_completed.connect(_on_request_completed)
+	http_request.request_completed.connect(
+		func(result, code, _headers, body): receive(result, code, body)
+	)
 	for template_name in Soap.TEMPLATES:
 		template_picker.add_item(template_name)
 	for section in Soap.SECTION_NAMES:
@@ -71,11 +78,14 @@ func _process(_delta: float) -> void:
 	# Text wrapping moves lines after layout, so follow the real positions. Bands
 	# redraw only when a link changes.
 	if bands.visible:
+		_hold_note_in_view()
 		bands.links = _current_links()
 
 
 ## The consultation as editable text, with the four blocks still empty.
 func show_editor() -> void:
+	state = State.EDITING
+	input_field.editable = true
 	_note = {}
 	_turns = []
 	_clear_bubbles()
@@ -94,8 +104,52 @@ func show_editor() -> void:
 	_fit_width()
 
 
+## Locks the consultation and keeps the turns being sent. Returns false if there are none.
+func begin() -> bool:
+	_turns = Soap.split_turns(input_field.text)
+	if _turns.is_empty():
+		_say("Paste a consultation.", "There is no text yet. Paste some, or press Load example.")
+		return false
+	state = State.GENERATING
+	input_field.editable = false
+	_say("Writing the note.", "This can take up to a minute.")
+	_show_actions([cancel_button])
+	_fit_width()
+	return true
+
+
+func cancel() -> void:
+	http_request.cancel_request()
+	show_editor()
+
+
+## Handles Gemini's reply. A reply is only wanted while the app is waiting, so
+## one that lands late can never put a note beside another consultation.
+func receive(result: int, code: int, body: PackedByteArray) -> void:
+	if state != State.GENERATING:
+		return
+	if result != HTTPRequest.RESULT_SUCCESS:
+		_fail(Soap.network_error_message(result))
+		return
+	var data = JSON.parse_string(body.get_string_from_utf8())
+	if code != 200:
+		_fail(Soap.api_error_message(code, data))
+		return
+	var reply := Soap.read_reply(data)
+	if reply.blocked != "":
+		_fail("Gemini refused this consultation (%s)." % reply.blocked)
+		return
+	var note := Soap.parse_note(reply.answer, _turns.size(), reply.finish_reason)
+	if note.statements.is_empty():
+		var reason: String = reply.finish_reason if reply.finish_reason else "no reason given"
+		_fail("Gemini stopped without writing a note (%s). Try again." % reason)
+		return
+	show_note(_turns, note)
+
+
 ## The finished note beside the turns that produced it.
 func show_note(turns: Array, note: Dictionary) -> void:
+	state = State.NOTE
 	_turns.assign(turns)
 	_note = note
 	_clear_bubbles()
@@ -135,13 +189,16 @@ func pick(statement_index: int) -> void:
 	bands.selected = chosen
 	for bubble in bubbles:
 		bubble.clear_lit()
-	var in_view := true
-	for turn in sources_of(chosen):
+	var sources := sources_of(chosen)
+	for turn: int in sources:
 		var bubble := bubbles[turn - 1]
 		bubble.set_lit(Style.SECTIONS[_note.statements[chosen].section])
-		in_view = in_view and scroll.get_global_rect().intersects(bubble.get_global_rect())
+	# The source opens under the line only when both cannot be on screen together.
+	var side_by_side := not _narrow and _note_fits()
 	for block in blocks:
-		block.select(chosen, _narrow or not in_view)
+		block.select(chosen, not side_by_side)
+	if side_by_side and not sources.is_empty():
+		scroll.ensure_control_visible(bubbles[sources[0] - 1])
 
 
 ## Turn numbers, from 1, behind a statement. Empty for -1.
@@ -191,6 +248,9 @@ func _fit_width() -> void:
 	input_field.custom_minimum_size.y = 300 if _narrow else 0
 	%Bubbles.visible = has_note
 	bands.visible = has_note and not _narrow
+	%Note.size_flags_vertical = SIZE_SHRINK_BEGIN if bands.visible else SIZE_FILL
+	%Note.custom_minimum_size.y = 0
+	%NoteHold.add_theme_constant_override("margin_top", 0)
 	for block in blocks:
 		block.set_narrow(_narrow)
 	for bubble in bubbles:
@@ -207,6 +267,20 @@ func _fit_actions() -> void:
 	%Actions.custom_minimum_size.x = 0.0 if _narrow else width
 
 
+func _note_fits() -> bool:
+	return %Note.size.y <= scroll.size.y
+
+
+## Fills the screen with the note, and keeps it there while a long consultation
+## scrolls past beside it. A note taller than the screen scrolls normally.
+func _hold_note_in_view() -> void:
+	var top: float = %NoteHold.global_position.y - scroll.global_position.y + scroll.scroll_vertical
+	%Note.custom_minimum_size.y = maxf(0, scroll.size.y - top)
+	var room: float = maxf(0, %Talk.size.y - %Note.size.y)
+	var offset := clampf(scroll.scroll_vertical - top, 0, room) if _note_fits() else 0.0
+	%NoteHold.add_theme_constant_override("margin_top", int(offset))
+
+
 func _say(headline: String, subline: String) -> void:
 	headline_label.text = headline
 	subline_label.text = subline
@@ -215,6 +289,8 @@ func _say(headline: String, subline: String) -> void:
 func _show_actions(shown: Array) -> void:
 	for button: Control in %Actions.get_children():
 		button.visible = button in shown
+	# The pressed button may just have gone, so keep the keyboard somewhere useful.
+	shown[0].grab_focus(true)
 
 
 func _clear_bubbles() -> void:
@@ -251,9 +327,9 @@ func _plan_joins() -> void:
 			var turn: int = sources[slot] - 1
 			var used: int = uses.get(turn, 0)
 			uses[turn] = used + 1
-			_joins.append(
-				{"turn": turn, "turn_slot": used, "statement": i, "slot": slot, "of": sources.size()}
-			)
+			var join := {"turn": turn, "turn_slot": used, "statement": i}
+			join.merge({"slot": slot, "of": sources.size()})
+			_joins.append(join)
 	for join in _joins:
 		join["turn_of"] = uses[join.turn]
 
@@ -287,9 +363,7 @@ func _slice(rect: Rect2, slot: int, of: int) -> Rect2:
 
 
 func _on_generate_pressed() -> void:
-	_turns = Soap.split_turns(input_field.text)
-	if _turns.is_empty():
-		_say("Paste a consultation.", "There is no text yet. Paste some, or press Load example.")
+	if not begin():
 		return
 	var err := http_request.request(
 		Soap.request_url(),
@@ -299,31 +373,6 @@ func _on_generate_pressed() -> void:
 	)
 	if err != OK:
 		_fail("The request could not be sent (code %d)." % err)
-		return
-	generate_button.disabled = true
-	_say("Writing the note.", "This can take up to a minute.")
-
-
-func _on_request_completed(
-	result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray
-) -> void:
-	if result != HTTPRequest.RESULT_SUCCESS:
-		_fail(Soap.network_error_message(result))
-		return
-	var data = JSON.parse_string(body.get_string_from_utf8())
-	if response_code != 200:
-		_fail(Soap.api_error_message(response_code, data))
-		return
-	var reply := Soap.read_reply(data)
-	if reply.blocked != "":
-		_fail("Gemini refused this consultation (%s)." % reply.blocked)
-		return
-	var note := Soap.parse_note(reply.answer, _turns.size(), reply.finish_reason)
-	if note.statements.is_empty():
-		var reason: String = reply.finish_reason if reply.finish_reason else "no reason given"
-		_fail("Gemini stopped without writing a note (%s). Try again." % reason)
-		return
-	show_note(_turns, note)
 
 
 ## Back to the editor, with the text kept and the problem in words.
