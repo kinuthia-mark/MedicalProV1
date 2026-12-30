@@ -1,96 +1,7 @@
-[gd_scene load_steps=8 format=3 uid="uid://dkfcaksttyq7q"]
+[gd_scene load_steps=3 format=3 uid="uid://dkfcaksttyq7q"]
 
 [ext_resource type="Script" uid="uid://dvhejjcjp1val" path="res://medical_pro.gd" id="1_5kq6d"]
-
-[sub_resource type="StyleBoxFlat" id="Panel_card"]
-bg_color = Color(1, 1, 1, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.86, 0.89, 0.93, 1)
-corner_radius_top_left = 10
-corner_radius_top_right = 10
-corner_radius_bottom_right = 10
-corner_radius_bottom_left = 10
-content_margin_left = 16.0
-content_margin_top = 14.0
-content_margin_right = 16.0
-content_margin_bottom = 14.0
-
-[sub_resource type="StyleBoxFlat" id="Edit_normal"]
-bg_color = Color(0.97, 0.98, 0.99, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.82, 0.85, 0.9, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-content_margin_left = 12.0
-content_margin_top = 10.0
-content_margin_right = 12.0
-content_margin_bottom = 10.0
-
-[sub_resource type="StyleBoxFlat" id="Button_primary"]
-bg_color = Color(0.051, 0.443, 0.659, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-content_margin_left = 18.0
-content_margin_top = 9.0
-content_margin_right = 18.0
-content_margin_bottom = 9.0
-
-[sub_resource type="StyleBoxFlat" id="Button_primary_hover"]
-bg_color = Color(0.035, 0.36, 0.55, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-content_margin_left = 18.0
-content_margin_top = 9.0
-content_margin_right = 18.0
-content_margin_bottom = 9.0
-
-[sub_resource type="StyleBoxFlat" id="Button_plain"]
-bg_color = Color(1, 1, 1, 1)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.78, 0.82, 0.88, 1)
-corner_radius_top_left = 8
-corner_radius_top_right = 8
-corner_radius_bottom_right = 8
-corner_radius_bottom_left = 8
-content_margin_left = 14.0
-content_margin_top = 8.0
-content_margin_right = 14.0
-content_margin_bottom = 8.0
-
-[sub_resource type="Theme" id="App_theme"]
-default_font_size = 15
-Button/colors/font_color = Color(0.13, 0.17, 0.24, 1)
-Button/colors/font_hover_color = Color(0.051, 0.443, 0.659, 1)
-Button/colors/font_disabled_color = Color(0.6, 0.63, 0.68, 1)
-Button/styles/normal = SubResource("Button_plain")
-Button/styles/hover = SubResource("Button_plain")
-Button/styles/pressed = SubResource("Button_plain")
-Button/styles/disabled = SubResource("Button_plain")
-Label/colors/font_color = Color(0.13, 0.17, 0.24, 1)
-PanelContainer/styles/panel = SubResource("Panel_card")
-TextEdit/colors/font_color = Color(0.1, 0.12, 0.17, 1)
-TextEdit/colors/font_readonly_color = Color(0.1, 0.12, 0.17, 1)
-TextEdit/colors/font_placeholder_color = Color(0.55, 0.59, 0.66, 1)
-TextEdit/colors/caret_color = Color(0.051, 0.443, 0.659, 1)
-TextEdit/colors/selection_color = Color(0.051, 0.443, 0.659, 0.25)
-TextEdit/styles/normal = SubResource("Edit_normal")
-TextEdit/styles/focus = SubResource("Edit_normal")
-TextEdit/styles/read_only = SubResource("Edit_normal")
+[ext_resource type="Script" path="res://src/flow_bands.gd" id="2_bands"]
 
 [node name="Control" type="Control"]
 layout_mode = 3
@@ -99,7 +10,6 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme = SubResource("App_theme")
 script = ExtResource("1_5kq6d")
 
 [node name="Background" type="ColorRect" parent="."]
@@ -109,153 +19,145 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.945, 0.957, 0.973, 1)
+color = Color(0.0392157, 0.203922, 0.211765, 1)
 
-[node name="Margin" type="MarginContainer" parent="."]
+[node name="Scroll" type="ScrollContainer" parent="."]
+unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 20
+follow_focus = true
+horizontal_scroll_mode = 0
 
-[node name="Layout" type="VBoxContainer" parent="Margin"]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="Header" type="HBoxContainer" parent="Margin/Layout"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="Titles" type="VBoxContainer" parent="Margin/Layout/Header"]
+[node name="Page" type="VBoxContainer" parent="Scroll"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 0
 
-[node name="Title" type="Label" parent="Margin/Layout/Header/Titles"]
+[node name="Header" type="PanelContainer" parent="Scroll/Page"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(0.051, 0.443, 0.659, 1)
-theme_override_font_sizes/font_size = 26
+
+[node name="Brand" type="HBoxContainer" parent="Scroll/Page/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="BrandName" type="Label" parent="Scroll/Page/Header/Brand"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
 text = "Medical-Pro"
 
-[node name="Subtitle" type="Label" parent="Margin/Layout/Header/Titles"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.4, 0.45, 0.52, 1)
-text = "Clinical scribe: consultation transcript to SOAP note"
-
-[node name="StatusLabel" type="Label" parent="Margin/Layout/Header"]
+[node name="Top" type="MarginContainer" parent="Scroll/Page"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 4
-theme_override_colors/font_color = Color(0.4, 0.45, 0.52, 1)
-text = "Ready"
-horizontal_alignment = 2
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_bottom = 18
 
-[node name="Panels" type="HBoxContainer" parent="Margin/Layout"]
+[node name="Row" type="BoxContainer" parent="Scroll/Page/Top"]
+unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
 
-[node name="InputCard" type="PanelContainer" parent="Margin/Layout/Panels"]
+[node name="Titles" type="VBoxContainer" parent="Scroll/Page/Top/Row"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 2
 
-[node name="Column" type="VBoxContainer" parent="Margin/Layout/Panels/InputCard"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Heading" type="Label" parent="Margin/Layout/Panels/InputCard/Column"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "Transcript"
-
-[node name="TranscriptInput" type="TextEdit" parent="Margin/Layout/Panels/InputCard/Column"]
+[node name="Headline" type="Label" parent="Scroll/Page/Top/Row/Titles"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 3
-placeholder_text = "Paste the doctor-patient conversation here, or press \"Load example\"."
-wrap_mode = 1
+theme_override_constants/line_spacing = -8
+autowrap_mode = 2
 
-[node name="Actions" type="HBoxContainer" parent="Margin/Layout/Panels/InputCard/Column"]
+[node name="Subline" type="Label" parent="Scroll/Page/Top/Row/Titles"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 2
 
-[node name="ExampleButton" type="Button" parent="Margin/Layout/Panels/InputCard/Column/Actions"]
+[node name="Actions" type="HFlowContainer" parent="Scroll/Page/Top/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 8
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+
+[node name="ExampleButton" type="Button" parent="Scroll/Page/Top/Row/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Load example"
 
-[node name="ClearButton" type="Button" parent="Margin/Layout/Panels/InputCard/Column/Actions"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Clear"
-
-[node name="TemplatePicker" type="OptionButton" parent="Margin/Layout/Panels/InputCard/Column/Actions"]
+[node name="TemplatePicker" type="OptionButton" parent="Scroll/Page/Top/Row/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
 tooltip_text = "Note template: adds guidance for this kind of visit"
 
-[node name="Spacer" type="Control" parent="Margin/Layout/Panels/InputCard/Column/Actions"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="GenerateButton" type="Button" parent="Margin/Layout/Panels/InputCard/Column/Actions"]
+[node name="GenerateButton" type="Button" parent="Scroll/Page/Top/Row/Actions"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
-theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
-theme_override_styles/normal = SubResource("Button_primary")
-theme_override_styles/hover = SubResource("Button_primary_hover")
-theme_override_styles/pressed = SubResource("Button_primary_hover")
-text = "Generate SOAP Note"
+theme_type_variation = &"MainButton"
+text = "Generate note"
 
-[node name="OutputCard" type="PanelContainer" parent="Margin/Layout/Panels"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="Column" type="VBoxContainer" parent="Margin/Layout/Panels/OutputCard"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Heading" type="Label" parent="Margin/Layout/Panels/OutputCard/Column"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "SOAP note"
-
-[node name="OutputDisplay" type="TextEdit" parent="Margin/Layout/Panels/OutputCard/Column"]
+[node name="EditButton" type="Button" parent="Scroll/Page/Top/Row/Actions"]
 unique_name_in_owner = true
+layout_mode = 2
+text = "Edit consultation"
+
+[node name="SaveButton" type="Button" parent="Scroll/Page/Top/Row/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Save"
+
+[node name="CopyButton" type="Button" parent="Scroll/Page/Top/Row/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_type_variation = &"MainButton"
+text = "Copy note"
+
+[node name="Board" type="MarginContainer" parent="Scroll/Page"]
 layout_mode = 2
 size_flags_vertical = 3
-editable = false
-wrap_mode = 1
 
-[node name="Actions" type="HBoxContainer" parent="Margin/Layout/Panels/OutputCard/Column"]
+[node name="Bands" type="Control" parent="Scroll/Page/Board"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 8
+mouse_filter = 2
+script = ExtResource("2_bands")
 
-[node name="Disclaimer" type="Label" parent="Margin/Layout/Panels/OutputCard/Column/Actions"]
+[node name="Columns" type="BoxContainer" parent="Scroll/Page/Board"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Talk" type="MarginContainer" parent="Scroll/Page/Board/Columns"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.55, 0.59, 0.66, 1)
-theme_override_font_sizes/font_size = 13
-text = "AI draft. A clinician must review it."
+size_flags_stretch_ratio = 4.0
 
-[node name="CopyButton" type="Button" parent="Margin/Layout/Panels/OutputCard/Column/Actions"]
+[node name="TranscriptInput" type="TextEdit" parent="Scroll/Page/Board/Columns/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
-disabled = true
-text = "Copy"
+placeholder_text = "Doctor: What brings you in today?
+Patient: ..."
+wrap_mode = 1
 
-[node name="SaveButton" type="Button" parent="Margin/Layout/Panels/OutputCard/Column/Actions"]
+[node name="Bubbles" type="VBoxContainer" parent="Scroll/Page/Board/Columns/Talk"]
 unique_name_in_owner = true
 layout_mode = 2
-disabled = true
-text = "Save..."
+theme_override_constants/separation = 7
+
+[node name="Note" type="VBoxContainer" parent="Scroll/Page/Board/Columns"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 6.0
+theme_override_constants/separation = 0
 
 [node name="HTTPRequest" type="HTTPRequest" parent="."]
 unique_name_in_owner = true

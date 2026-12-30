@@ -65,7 +65,7 @@ func _test_request() -> void:
 	var example := Soap.PROMPT.get_slice("Example:\n", 1).get_slice("RULES:", 0)
 	var shown := Soap.parse_note(example, 8, "STOP")
 	check(shown.incomplete == "", "the example in the prompt is a complete note")
-	check(Soap.headline(shown) == "Every line has a source.", "the example in the prompt has sources")
+	check(Soap.headline(shown) == "Every line has a source.", "the prompt example has sources")
 	var headers := Soap.request_headers("secret-key")
 	check(headers.has("x-goog-api-key: secret-key"), "API key is sent as a header")
 	check(not Soap.request_url().contains("key="), "API key is never in the URL")
