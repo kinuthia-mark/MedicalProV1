@@ -7,6 +7,10 @@ extends SceneTree
 
 const Soap := preload("res://soap_logic.gd")
 
+const GOOD := (
+	"S | Dry cough | 2\nO | Vital signs: Not documented | -\n" + "A | Viral | 6\nP | Rest | 6\nEND"
+)
+
 var _failures := 0
 var _checks := 0
 
@@ -19,6 +23,10 @@ func _init() -> void:
 	_test_note_extension()
 	_test_templates()
 	_test_missing_sections()
+	_test_split_turns()
+	_test_parse_note()
+	_test_flagged_lines()
+	_test_incomplete_notes()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -131,3 +139,89 @@ func _test_missing_sections() -> void:
 		Soap.missing_sections("The subjective part of this is unclear").size() == 4,
 		"a word mid-sentence is not a heading"
 	)
+
+
+func _test_split_turns() -> void:
+	print("split_turns")
+	var turns := Soap.split_turns("Doctor: Hi\r\n\r\n  \r\nI have a cough\r\n")
+	check(turns.size() == 2, "blank lines are not numbered")
+	check(turns[0] == {"speaker": "Doctor", "text": "Hi"}, "speaker split off")
+	check(turns[1] == {"speaker": "", "text": "I have a cough"}, "no speaker, no carriage return")
+	check(Soap.split_turns("Seen at 10:30 today")[0].speaker == "", "a time is not a speaker")
+	check(Soap.split_turns(" \n ").is_empty(), "an empty consultation has no turns")
+
+
+func _test_parse_note() -> void:
+	print("parse_note")
+	var note := Soap.parse_note(GOOD, 8, "STOP")
+	check(note.incomplete == "", "complete note")
+	check(note.statements.size() == 4, "END is not a statement")
+	check(note.statements[0].sources == [2] and note.statements[0].state == "ok", "source read")
+	check(note.statements[1].state == "none", "Not documented needs no source")
+	check(Soap.headline(note) == "Every line has a source.", "headline when all sourced")
+	check(
+		(
+			Soap.note_as_text(note)
+			== (
+				"SUBJECTIVE:\nDry cough\n\nOBJECTIVE:\nVital signs: Not documented\n\n"
+				+ "ASSESSMENT:\nViral\n\nPLAN:\nRest"
+			)
+		),
+		"copied text has the four headings in order"
+	)
+
+	var ranged := Soap.parse_note(GOOD.replace("Dry cough | 2", "Dry cough | 2-4, 2"), 8, "STOP")
+	check(ranged.statements[0].sources == [2, 3, 4], "range is expanded, repeats removed")
+	var piped := Soap.parse_note(GOOD.replace("Dry cough", "BP 120|80"), 8, "STOP")
+	check(piped.statements[0].text == "BP 120|80", "pipe in the text survives")
+	var fenced := Soap.parse_note("```\n" + GOOD + "\n```", 8, "STOP")
+	check(fenced == note, "code fences and blank lines are ignored")
+
+
+func _test_flagged_lines() -> void:
+	print("flagged lines")
+	var bad := Soap.parse_note(GOOD.replace("Rest | 6", "Rest | 99"), 8, "STOP")
+	check(bad.statements[3].sources == [], "a source that does not exist is dropped")
+	check(bad.statements[3].state == "check", "a line left with no source is flagged")
+	check(Soap.headline(bad) == "One line has no source.", "headline for one")
+	check(Soap.note_as_text(bad).contains("Rest [Check: no source]"), "copied text keeps the mark")
+
+	var two := Soap.parse_note(GOOD.replace("| 6", "| -"), 8, "STOP")
+	check(Soap.headline(two) == "2 lines have no source.", "headline for two")
+	var wide := Soap.parse_note(GOOD.replace("Rest | 6", "Rest | 6-99"), 8, "STOP")
+	check(wide.statements[3].state == "check", "a range past the last turn is not trusted")
+	var part := Soap.parse_note(GOOD.replace("Rest | 6", "Rest | 6, 99"), 8, "STOP")
+	check(part.statements[3].sources == [6], "real sources are kept beside a false one")
+
+	var odd := Soap.parse_note(GOOD.replace("Rest | 6", "Rest | 6\nDrink fluids"), 8, "STOP")
+	check(odd.statements[4].text == "Drink fluids", "unreadable line is kept")
+	check(odd.statements[4].state == "check", "unreadable line is flagged")
+	check(odd.statements[4].section == "P", "unreadable line joins the current section")
+	var unsourced := Soap.parse_note(GOOD.replace("Rest | 6", "Rest"), 8, "STOP")
+	check(unsourced.statements[3].text == "Rest", "a missing source column keeps the text")
+	check(unsourced.statements[3].state == "check", "a missing source column is flagged")
+	var dodgy := Soap.parse_note(
+		GOOD.replace("Viral | 6", "Allergies unclear, not documented | -"), 8, "STOP"
+	)
+	check(dodgy.statements[2].state == "check", "a claim that mentions 'not documented' is flagged")
+
+
+func _test_incomplete_notes() -> void:
+	print("incomplete notes")
+	var cut := Soap.parse_note(GOOD, 8, "MAX_TOKENS")
+	check(cut.incomplete == "stopped", "length limit")
+	check(Soap.headline(cut) == "This note is incomplete.", "incomplete headline wins")
+	check(Soap.parse_note(GOOD, 8, "SAFETY").incomplete == "stopped", "any other reason")
+	check(
+		Soap.parse_note(GOOD.replace("\nEND", ""), 8, "STOP").incomplete == "stopped", "no end marker"
+	)
+	check(
+		Soap.parse_note(GOOD.replace("A | Viral | 6\n", ""), 8, "STOP").incomplete == "missing",
+		"missing section"
+	)
+	check(
+		Soap.parse_note(GOOD.replace("S |", "?"), 8, "STOP").incomplete == "missing",
+		"an unreadable line does not count as a section"
+	)
+	var empty := Soap.parse_note("", 8, "STOP")
+	check(empty.statements.is_empty() and empty.incomplete == "stopped", "nothing readable")

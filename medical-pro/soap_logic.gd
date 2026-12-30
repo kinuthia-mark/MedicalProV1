@@ -54,6 +54,7 @@ const TEMPLATES := {
 }
 
 const SECTIONS := ["SUBJECTIVE", "OBJECTIVE", "ASSESSMENT", "PLAN"]
+const SECTION_NAMES := {"S": "SUBJECTIVE", "O": "OBJECTIVE", "A": "ASSESSMENT", "P": "PLAN"}
 
 const EXAMPLE_TRANSCRIPT := (
 	"Doctor: What brings you in today?\n"
@@ -161,3 +162,114 @@ static func missing_sections(note: String) -> PackedStringArray:
 		if pattern.search(note) == null:
 			missing.append(section)
 	return missing
+
+
+## Splits a consultation into its non-empty lines. Turn 1 is the first entry.
+## speaker is "" when a line does not start with a short "Name: ".
+static func split_turns(transcript: String) -> Array[Dictionary]:
+	var speaker_pattern := RegEx.create_from_string("^(\\p{L}[^:]{0,29}):\\s+(.+)$")
+	var turns: Array[Dictionary] = []
+	for raw in transcript.split("\n"):
+		var line := raw.strip_edges()
+		if line.is_empty():
+			continue
+		var found := speaker_pattern.search(line)
+		if found:
+			turns.append({"speaker": found.get_string(1), "text": found.get_string(2)})
+		else:
+			turns.append({"speaker": "", "text": line})
+	return turns
+
+
+## Reads an answer in the "S | statement | 2,4" format, ending with END.
+##
+## Returns {statements, incomplete}. Each statement is {section, text, sources, state}:
+##   "ok"     at least one source exists in the consultation
+##   "check"  no usable source, or the line could not be read
+##   "none"   "Not documented", which needs no source
+## incomplete is "", "stopped" (the AI did not finish) or "missing" (a section is absent).
+## A source that exists is not proof that it supports the statement.
+static func parse_note(answer: String, turn_count: int, finish_reason: String) -> Dictionary:
+	var line_pattern := RegEx.create_from_string("^([SOAP])\\s*\\|\\s*(.*\\S)\\s*\\|([\\d\\s,-]*)$")
+	var section_pattern := RegEx.create_from_string("^([SOAP])\\s*\\|\\s*(.*)$")
+	var not_documented := RegEx.create_from_string("(?i)^([^,.;]{1,40}: )?not documented\\.?$")
+	var statements: Array[Dictionary] = []
+	var sections_read := {}
+	var section := "S"
+	var ended := false
+	for raw in answer.split("\n"):
+		var line := raw.strip_edges()
+		if line.is_empty() or line.begins_with("```"):
+			continue
+		if line == "END":
+			ended = true
+			continue
+		var text := line
+		var sources: Array[int] = []
+		var state := "check"
+		var found := line_pattern.search(line)
+		if found:
+			section = found.get_string(1)
+			sections_read[section] = true
+			text = found.get_string(2)
+			if not_documented.search(text):
+				state = "none"
+			else:
+				sources = _read_sources(found.get_string(3), turn_count)
+				state = "check" if sources.is_empty() else "ok"
+		else:
+			# Keep what the AI wrote, but never trust a line that is out of format.
+			var partial := section_pattern.search(line)
+			if partial:
+				section = partial.get_string(1)
+				text = partial.get_string(2)
+		statements.append({"section": section, "text": text, "sources": sources, "state": state})
+
+	var incomplete := ""
+	if finish_reason != "STOP" or not ended:
+		incomplete = "stopped"
+	elif sections_read.size() < SECTION_NAMES.size():
+		incomplete = "missing"
+	return {"statements": statements, "incomplete": incomplete}
+
+
+## Turn numbers from "2,4" or "2-4", sorted, without any that do not exist.
+static func _read_sources(column: String, turn_count: int) -> Array[int]:
+	var sources: Array[int] = []
+	for item in column.split(","):
+		var ends := item.split("-")
+		var first := ends[0].strip_edges().to_int()
+		var last := ends[-1].strip_edges().to_int()
+		if first < 1 or last > turn_count:
+			continue
+		for number in range(first, last + 1):
+			if not sources.has(number):
+				sources.append(number)
+	sources.sort()
+	return sources
+
+
+static func headline(note: Dictionary) -> String:
+	if note.incomplete != "":
+		return "This note is incomplete."
+	var flagged: int = note.statements.filter(func(s): return s.state == "check").size()
+	match flagged:
+		0:
+			return "Every line has a source."
+		1:
+			return "One line has no source."
+		_:
+			return "%d lines have no source." % flagged
+
+
+## The note as plain text for Copy and Save. Flagged lines stay marked.
+static func note_as_text(note: Dictionary) -> String:
+	var blocks := PackedStringArray()
+	for section in SECTION_NAMES:
+		var lines := PackedStringArray([SECTION_NAMES[section] + ":"])
+		for statement in note.statements:
+			if statement.section == section:
+				var mark := " [Check: no source]" if statement.state == "check" else ""
+				lines.append(statement.text + mark)
+		blocks.append("\n".join(lines))
+	return "\n\n".join(blocks)

@@ -59,7 +59,7 @@
 
 **Answer format:** `S | statement | 2,4`, one per line, then `END`. A statement with no source uses `-`. Split at the first and last `|`.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```gdscript
 const GOOD := "S | Dry cough | 2\nO | Vital signs: Not documented | -\nA | Viral | 6\nP | Rest | 6\nEND"
@@ -101,10 +101,10 @@ func _test_split_turns() -> void:
 	check(turns[1] == {"speaker": "", "text": "I have a cough"}, "no speaker, no stray carriage return")
 ```
 
-- [ ] **Step 2:** Run `godot --headless --path medical-pro --script res://tests/run_tests.gd`. Expected: fails, `parse_note` not found.
-- [ ] **Step 3:** Implement the five functions. State `none` applies only when the text is exactly "Not documented" or a label of up to 40 characters without `,` `.` or `;`, then ": Not documented"; case and a final full stop are ignored. For two or more flagged lines the headline is "N lines have no source." Ignore blank lines and Markdown code fences. A line that can't be read before any section goes under S. `note_as_text` writes the four full headings in order.
-- [ ] **Step 4:** Run the tests. Expected: `0 failed`.
-- [ ] **Step 5:** Commit "Read AI answers into notes with checked sources".
+- [x] **Step 2:** Run `godot --headless --path medical-pro --script res://tests/run_tests.gd`. Expected: fails, `parse_note` not found.
+- [x] **Step 3:** Implement the five functions. State `none` applies only when the text is exactly "Not documented" or a label of up to 40 characters without `,` `.` or `;`, then ": Not documented"; case and a final full stop are ignored. For two or more flagged lines the headline is "N lines have no source." Ignore blank lines and Markdown code fences. A line that can't be read before any section goes under S. `note_as_text` writes the four full headings in order.
+- [x] **Step 4:** Run the tests. Expected: `0 failed`.
+- [x] **Step 5:** Commit "Read AI answers into notes with checked sources".
 
 ### Task 2: Ask for sources and read why Gemini stopped
 
