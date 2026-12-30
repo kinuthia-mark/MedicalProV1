@@ -80,6 +80,14 @@ static func theme() -> Theme:
 	for state in ["", "_hover", "_pressed", "_focus", "_hover_pressed"]:
 		made.set_color("font%s_color" % state, "MainButton", INK)
 
+	# The demo's sample menu. The pressed one is the sample on screen.
+	made.set_type_variation("SampleButton", "Button")
+	made.set_stylebox("normal", "SampleButton", box(INK, 20, 14, 10))
+	made.set_stylebox("hover", "SampleButton", box(BUBBLE, 20, 14, 10))
+	for state in ["pressed", "hover_pressed"]:
+		made.set_stylebox(state, "SampleButton", box(PALE, 20, 14, 10))
+		made.set_color("font_%s_color" % state, "SampleButton", INK)
+
 	made.set_stylebox("normal", "TextEdit", box(PALE, 14, 18, 16))
 	made.set_stylebox("read_only", "TextEdit", box(SOFT, 14, 18, 16))
 	made.set_stylebox("focus", "TextEdit", outline(SECTIONS["A"], 14, 4))

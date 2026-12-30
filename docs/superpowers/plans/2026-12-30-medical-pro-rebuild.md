@@ -163,13 +163,13 @@ func _test_split_turns() -> void:
 
 **Interfaces, produces:** sample files `{name, model, recorded, note_origin, transcript, answer, finish_reason}`. `note_origin` is `"AI output"`, `"AI output, length limit lowered to N"` or `"AI output, edited by hand"`, and is shown on screen.
 
-- [ ] **Step 1: Write failing tests:** each sample loads, has every field and parses; cough has headline "Every line has a source."; child-fever has at least one `check`; cut-short is `"stopped"`; in demo mode there is no Generate button, `load_api_key` is not called, and the line "Live notes are in the desktop app." shows.
-- [ ] **Step 2:** Write `record_sample.gd`: `-- <transcript.txt> <out.json> [max_tokens]`. It uses the app's own request and reply code and never prints the key.
-- [ ] **Step 3 (needs Mark):** Mark puts a new Gemini key in the key file himself. Record the three samples using the mock-up's transcripts. If child-fever has no unsourced line after three runs, add "No known drug allergies" by hand and label it as edited.
-- [ ] **Step 4:** Read each saved note against its transcript, by eye, for wrong sources. Fix the prompt, not the sample, and record again.
-- [ ] **Step 5:** Build demo mode, on when `OS.has_feature("web")` or `--demo` is passed. In the browser, Save uses `JavaScriptBridge.download_buffer`, because the save window can't reach the visitor's files.
-- [ ] **Step 6:** Run both test files. Expected: `0 failed`.
-- [ ] **Step 7:** Commit "Add recorded samples and the browser demo".
+- [x] **Step 1: Write failing tests:** each sample loads, has every field and parses; cough has headline "Every line has a source."; child-fever has at least one `check`; cut-short is `"stopped"`; in demo mode there is no Generate button, `load_api_key` is not called, and the line "Live notes are in the desktop app." shows.
+- [x] **Step 2:** Write `record_sample.gd`: `-- samples/<name>.json [max_tokens]` (the file already holds the name and transcript; the tool fills in the rest). It uses the app's own request and reply code and never prints the key.
+- [x] **Step 3 (needs Mark):** Mark puts a new Gemini key in the key file himself. Record the three samples using the mock-up's transcripts. If child-fever has no unsourced line after three runs, add "No known drug allergies" by hand and label it as edited.
+- [x] **Step 4:** Read each saved note against its transcript, by eye, for wrong sources. Fix the prompt, not the sample, and record again.
+- [x] **Step 5:** Build demo mode, on when `OS.has_feature("web")` or `--demo` is passed. In the browser, Save uses `JavaScriptBridge.download_buffer`, because the save window can't reach the visitor's files.
+- [x] **Step 6:** Run both test files. Expected: `0 failed`.
+- [x] **Step 7:** Commit "Add recorded samples and the browser demo".
 
 ### Task 6: Web build in CI
 

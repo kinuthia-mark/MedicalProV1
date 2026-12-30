@@ -42,16 +42,29 @@ theme_override_constants/separation = 0
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="Brand" type="HBoxContainer" parent="Scroll/Page/Header"]
+[node name="Bar" type="BoxContainer" parent="Scroll/Page/Header"]
 unique_name_in_owner = true
 layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Brand" type="HBoxContainer" parent="Scroll/Page/Header/Bar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="BrandName" type="Label" parent="Scroll/Page/Header/Brand"]
+[node name="BrandName" type="Label" parent="Scroll/Page/Header/Bar/Brand"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 22
 text = "Medical-Pro"
+
+[node name="Samples" type="HFlowContainer" parent="Scroll/Page/Header/Bar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
 
 [node name="Top" type="MarginContainer" parent="Scroll/Page"]
 unique_name_in_owner = true
@@ -79,6 +92,13 @@ autowrap_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
+autowrap_mode = 2
+
+[node name="Origin" type="Label" parent="Scroll/Page/Top/Row/Titles"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
 autowrap_mode = 2
 
 [node name="Actions" type="HFlowContainer" parent="Scroll/Page/Top/Row"]

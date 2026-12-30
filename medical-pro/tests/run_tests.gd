@@ -26,6 +26,7 @@ func _init() -> void:
 	_test_parse_note()
 	_test_flagged_lines()
 	_test_incomplete_notes()
+	_test_samples()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -49,6 +50,7 @@ func _test_request() -> void:
 	for line in ["S | ", "O | ", "A | ", "P | "]:
 		check(prompt.contains("\n" + line), "prompt shows the format for " + line.left(1))
 	check(prompt.contains("END"), "prompt asks for the end marker")
+	check(prompt.contains("Do not make it stronger"), "prompt asks for faithful wording")
 	check(prompt.contains("Not documented"), "prompt forbids guessing")
 	check(prompt.contains("The patient is a child"), "template guidance reaches the prompt")
 	check(body["generationConfig"]["maxOutputTokens"] == 50, "token limit can be set")
@@ -227,3 +229,21 @@ func _test_incomplete_notes() -> void:
 	)
 	var empty := Soap.parse_note("", 8, "STOP")
 	check(empty.statements.is_empty() and empty.incomplete == "stopped", "nothing readable")
+
+
+func _test_samples() -> void:
+	print("recorded samples")
+	var notes := {}
+	for name in ["cough", "child-fever", "cut-short"]:
+		var text := FileAccess.get_file_as_string("res://samples/%s.json" % name)
+		var sample: Dictionary = JSON.parse_string(text)
+		for field in ["name", "transcript", "model", "recorded", "note_origin", "answer"]:
+			check(sample.get(field, "") != "", "%s has its %s" % [name, field])
+		check(sample.note_origin.begins_with("AI output"), name + " says how it was made")
+		var turns := Soap.split_turns(sample.transcript).size()
+		notes[name] = Soap.parse_note(sample.answer, turns, sample.finish_reason)
+	check(Soap.headline(notes["cough"]) == "Every line has a source.", "cough is fully sourced")
+	var states: Array = notes["child-fever"].statements.map(func(line): return line.state)
+	check(states.has("check"), "child-fever has a line to check")
+	check(notes["child-fever"].incomplete == "", "child-fever is complete")
+	check(notes["cut-short"].incomplete == "stopped", "cut-short was stopped")

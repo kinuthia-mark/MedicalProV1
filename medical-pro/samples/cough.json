@@ -1,0 +1,9 @@
+{
+	"name": "Dry cough",
+	"transcript": "Doctor: What brings you in today?\nPatient: I've had this cough for two weeks. It's dry, keeps me up at night.\nDoctor: Any fever?\nPatient: No, nothing like that. Temperature's been normal.\nDoctor: Let me listen to your chest. Lungs are clear.\nDoctor: I think this is viral. Rest, fluids, honey for the cough.\nPatient: How long should it last?\nDoctor: Usually 3 to 4 weeks. Call if it gets worse or you develop a fever.",
+	"model": "gemini-3.1-flash-lite",
+	"recorded": "2026-12-30",
+	"note_origin": "AI output",
+	"finish_reason": "STOP",
+	"answer": "S | Dry cough for two weeks. | 2\nS | Cough interferes with sleep. | 2\nS | No fever reported. | 4\nS | Normal temperature reported. | 4\nO | Lungs clear upon auscultation. | 5\nA | Likely viral cough. | 6\nP | Rest. | 6\nP | Increase fluid intake. | 6\nP | Use honey for cough. | 6\nP | Follow up if condition worsens or fever develops. | 8\nEND"
+}

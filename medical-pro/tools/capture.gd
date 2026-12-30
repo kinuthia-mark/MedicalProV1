@@ -7,28 +7,8 @@ extends SceneTree
 
 const Soap := preload("res://soap_logic.gd")
 
-const CHILD := (
-	"Doctor: Tell me what's been happening with Amani.\n"
-	+ "Mother: She's had a fever since yesterday, and she keeps pulling her right ear.\n"
-	+ "Doctor: Is she eating and drinking?\n"
-	+ "Mother: Drinking, yes. Not eating much.\n"
-	+ "Doctor: Her temperature is 38.4. The right eardrum is red.\n"
-	+ "Doctor: It's a middle ear infection. Give paracetamol for the pain "
-	+ "and bring her back in two days."
-)
-const CHILD_NOTE := (
-	"S | Fever since yesterday, pulling at her right ear. History from her mother. | 2\n"
-	+ "S | Drinking, but eating little. | 3,4\nO | Temperature 38.4. Right eardrum red. | 5\n"
-	+ "A | Middle ear infection, right side. | 5,6\n"
-	+ "P | Paracetamol for pain. Review in two days. | 6\nP | No known drug allergies. | -\nEND"
-)
-const COUGH_NOTE := (
-	"S | Dry cough for two weeks, keeping the patient awake at night. | 2\n"
-	+ "S | No fever. Temperature has been normal. | 3,4\nO | Lungs clear. | 5\n"
-	+ "O | Vital signs: Not documented | -\nA | Cough, likely viral. | 6\n"
-	+ "P | Rest, fluids, and honey for the cough. | 6\n"
-	+ "P | Expected to last 3 to 4 weeks. Call if it worsens or a fever develops. | 8\nEND"
-)
+## The scenes that show a recorded sample, by its place in the demo.
+const SAMPLE_SCENES := {"complete": 0, "flagged": 1, "cut": 2}
 
 
 func _initialize() -> void:
@@ -42,21 +22,19 @@ func _initialize() -> void:
 	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(viewport)
 	var app: Control = load("res://src/control.tscn").instantiate()
+	app.demo = SAMPLE_SCENES.has(scene)
 	viewport.add_child(app)
 	await process_frame
 
-	match scene:
-		"editor":
-			app.input_field.text = CHILD
-		"complete":
-			_show(app, Soap.EXAMPLE_TRANSCRIPT, COUGH_NOTE, "STOP")
-		"cut":
-			_show(app, Soap.EXAMPLE_TRANSCRIPT, COUGH_NOTE.get_slice("P | Exp", 0), "MAX_TOKENS")
-		"long":
-			var talk := (CHILD + "\n").repeat(5)
-			_show(app, talk, CHILD_NOTE.replace("| 6", "| 27"), "STOP")
-		_:
-			_show(app, CHILD, CHILD_NOTE, "STOP")
+	var child: Dictionary = app.samples[1]
+	if app.demo:
+		app.open_sample(SAMPLE_SCENES[scene])
+	elif scene == "long":
+		var turns := Soap.split_turns((child.transcript + "\n").repeat(5))
+		var answer: String = child.answer.replace("| 6", "| 27")
+		app.show_note(turns, Soap.parse_note(answer, turns.size(), "STOP"))
+	else:
+		app.input_field.text = child.transcript
 	if args[4]:
 		# Pick as a person would, once the page has settled.
 		await create_timer(0.3).timeout
@@ -69,8 +47,3 @@ func _initialize() -> void:
 	var err := image.save_png(out_path)
 	print("Saved %s (%dx%d), error %d" % [out_path, image.get_width(), image.get_height(), err])
 	quit(err)
-
-
-func _show(app: Control, transcript: String, answer: String, reason: String) -> void:
-	var turns := Soap.split_turns(transcript)
-	app.show_note(turns, Soap.parse_note(answer, turns.size(), reason))

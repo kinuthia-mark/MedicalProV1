@@ -32,6 +32,8 @@ func _initialize() -> void:
 	await _test_failed_replies()
 	await _test_keyboard()
 	await _test_no_key()
+	await _test_demo()
+	await _test_real_samples_fit()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -46,13 +48,17 @@ func check(condition: bool, label: String) -> void:
 
 
 ## Opens the app in its own viewport, so the size does not depend on a window.
-func open_app(width: int, height: int) -> Control:
+## With samples, it opens as the browser demo.
+func open_app(width: int, height: int, samples: Array = []) -> Control:
 	if _viewport:
 		_viewport.queue_free()
 	_viewport = SubViewport.new()
 	_viewport.size = Vector2i(width, height)
 	root.add_child(_viewport)
 	var app: Control = load("res://src/control.tscn").instantiate()
+	if not samples.is_empty():
+		app.demo = true
+		app.samples = samples
 	_viewport.add_child(app)
 	await settle()
 	return app
@@ -267,3 +273,57 @@ func _test_no_key() -> void:
 	var app := await open_app(1280, 760)
 	check(app.generate_button.disabled, "nothing can be sent")
 	check(app.subline_label.text.contains("gemini_api_key.txt"), "says where the key goes")
+
+
+func _test_demo() -> void:
+	print("browser demo")
+	# With a key present, so the checks prove the demo leaves it alone.
+	OS.set_environment(Soap.KEY_ENV_VAR, "test-key")
+	var shown := {"name": "Whole", "transcript": Soap.EXAMPLE_TRANSCRIPT, "answer": COUGH}
+	shown.merge({"finish_reason": "STOP", "model": "test-model", "recorded": "2026-12-30"})
+	shown["note_origin"] = "AI output, edited by hand"
+	var cut := shown.duplicate()
+	cut.merge({"name": "Cut", "answer": "S | Dry cough. | 2", "finish_reason": "MAX_TOKENS"}, true)
+	for width: int in [1280, 375]:
+		var app := await open_app(width, 760, [shown, cut, shown])
+		check(app.state == app.State.NOTE and app.bubbles.size() == 8, "opens on a finished note")
+		check(app._api_key == "", "never reads a key")
+		for button: Button in [app.generate_button, app.edit_button, app.example_button]:
+			check(not button.is_visible_in_tree(), "hides " + button.text)
+		var line: String = app.origin_label.text
+		check(line.contains("Live notes are in the desktop app."), "says where live notes are")
+		check(line.contains("AI output, edited by hand"), "says how the note was made")
+		check(line.contains("test-model") and line.contains("2026-12-30"), "and when, and by what")
+		check(app.sample_buttons.size() == 3, "offers three samples")
+		for button: Button in app.sample_buttons:
+			var rect := button.get_global_rect()
+			check(rect.position.x >= 0 and rect.end.x <= width, "fits: " + button.text)
+			check(rect.size.y >= 40, "and is big enough to tap")
+		if width == 1280:
+			var tops: Array = app.sample_buttons.map(func(button): return button.global_position.y)
+			check(tops.min() == tops.max(), "samples share one row on a laptop")
+			var page: Control = app.scroll.get_child(0)
+			check(page.size.y <= 760, "the demo note fits a laptop screen")
+		else:
+			check(app.blocks[0].statement_rect(0).size.y >= 44, "note lines are big enough to tap")
+		check(app.sample_buttons[0].button_pressed, "marks the open sample")
+		app.sample_buttons[1].pressed.emit()
+		await settle()
+		check(app.copy_button.disabled and app.blocks[0].torn, "switches to the cut sample")
+		check(app.subline_label.text.contains("Copy and Save are off"), "and explains it")
+		check(app.sample_buttons[1].has_focus(), "keeps the keyboard on the sample")
+		var pressed: Array = app.sample_buttons.map(func(button): return button.button_pressed)
+		check(pressed == [false, true, false], "only one sample is marked")
+
+
+func _test_real_samples_fit() -> void:
+	print("recorded samples on a laptop")
+	var files := ["cough", "child-fever", "cut-short"].map(
+		func(name): return load("res://samples/%s.json" % name).data
+	)
+	var app := await open_app(1280, 760, files)
+	for i in files.size():
+		app.open_sample(i)
+		await settle()
+		var height: float = app.scroll.get_child(0).size.y
+		check(height <= 760, "%s fits (%d px)" % [files[i].name, height])

@@ -12,8 +12,20 @@ const TurnBubble := preload("res://src/turn_bubble.gd")
 const SectionBlock := preload("res://src/section_block.gd")
 const FlowBands := preload("res://src/flow_bands.gd")
 
+## Real AI answers to made-up consultations, recorded with tools/record_sample.gd.
+const SAMPLES := [
+	preload("res://samples/cough.json"),
+	preload("res://samples/child-fever.json"),
+	preload("res://samples/cut-short.json"),
+]
+
 ## Below this width the note is stacked above the consultation, without bands.
 const NARROW_WIDTH := 900.0
+
+## The browser demo shows recorded samples and never reads a key or calls Gemini.
+var demo := OS.has_feature("web") or "--demo" in OS.get_cmdline_user_args()
+var samples: Array = SAMPLES.map(func(file): return file.data)
+var sample_buttons: Array[Button] = []
 
 var state := State.EDITING
 var bubbles: Array[TurnBubble] = []
@@ -30,6 +42,7 @@ var _joins: Array[Dictionary] = []
 @onready var bands: FlowBands = %Bands
 @onready var headline_label: Label = %Headline
 @onready var subline_label: Label = %Subline
+@onready var origin_label: Label = %Origin
 @onready var input_field: TextEdit = %TranscriptInput
 @onready var example_button: Button = %ExampleButton
 @onready var template_picker: OptionButton = %TemplatePicker
@@ -52,7 +65,7 @@ func _ready() -> void:
 	cancel_button.pressed.connect(cancel)
 	edit_button.pressed.connect(show_editor)
 	copy_button.pressed.connect(_on_copy_pressed)
-	save_button.pressed.connect(func(): save_dialog.popup_centered())
+	save_button.pressed.connect(_on_save_pressed)
 	save_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
 	save_dialog.current_file = "soap-note.txt"
 	save_dialog.file_selected.connect(_on_save_path_chosen)
@@ -69,8 +82,11 @@ func _ready() -> void:
 		%Note.add_child(block)
 		blocks.append(block)
 
-	_api_key = Soap.load_api_key(OS.get_environment(Soap.KEY_ENV_VAR))
 	resized.connect(_fit_width)
+	if demo:
+		_start_demo()
+		return
+	_api_key = Soap.load_api_key(OS.get_environment(Soap.KEY_ENV_VAR))
 	show_editor()
 
 
@@ -80,6 +96,37 @@ func _process(_delta: float) -> void:
 	if bands.visible:
 		_hold_note_in_view()
 		bands.links = _current_links()
+
+
+func _start_demo() -> void:
+	%Samples.visible = true
+	origin_label.visible = true
+	%Top.add_theme_constant_override("margin_top", 6)
+	var one_at_a_time := ButtonGroup.new()
+	for i in samples.size():
+		var button := Button.new()
+		button.text = samples[i].name
+		button.theme_type_variation = "SampleButton"
+		button.toggle_mode = true
+		button.button_group = one_at_a_time
+		button.pressed.connect(open_sample.bind(i))
+		%Samples.add_child(button)
+		sample_buttons.append(button)
+	open_sample(0)
+
+
+## Shows a recorded note through the same code that reads a live one.
+func open_sample(index: int) -> void:
+	var sample: Dictionary = samples[index]
+	var turns := Soap.split_turns(sample.transcript)
+	show_note(turns, Soap.parse_note(sample.answer, turns.size(), sample.finish_reason))
+	_show_actions([save_button, copy_button])
+	origin_label.text = (
+		"Made-up patient. %s, %s, %s. Live notes are in the desktop app."
+		% [sample.note_origin, sample.model, sample.recorded]
+	)
+	sample_buttons[index].button_pressed = true
+	sample_buttons[index].grab_focus(true)
 
 
 ## The consultation as editable text, with the four blocks still empty.
@@ -222,6 +269,7 @@ func _dress() -> void:
 	%Brand.move_child(%BrandName, -1)
 	headline_label.add_theme_font_override("font", Style.font(900, -2))
 	subline_label.add_theme_color_override("font_color", Style.SOFT)
+	origin_label.add_theme_color_override("font_color", Style.SOFT)
 
 
 ## Lays the page out for the current width: side by side, or stacked.
@@ -229,12 +277,18 @@ func _fit_width() -> void:
 	_narrow = size.x < NARROW_WIDTH
 	var has_note := not _note.is_empty()
 	var side := 18 if _narrow else 36
-	%Header.get_theme_stylebox("panel").content_margin_left = side
+	var header: StyleBox = %Header.get_theme_stylebox("panel")
+	header.content_margin_left = side
+	header.content_margin_right = side
+	header.content_margin_top = 8 if demo else 14
+	header.content_margin_bottom = header.content_margin_top
+	%Bar.vertical = _narrow
 	%Top.add_theme_constant_override("margin_left", side)
 	%Top.add_theme_constant_override("margin_right", side)
 	headline_label.add_theme_font_size_override("font_size", 38 if _narrow else 61)
 	%Row.vertical = _narrow
-	_fit_actions.call_deferred()
+	_fit_row.call_deferred(%Actions)
+	_fit_row.call_deferred(%Samples)
 
 	%Columns.vertical = _narrow
 	var gap := 150 if has_note else 36
@@ -259,12 +313,12 @@ func _fit_width() -> void:
 
 ## Keeps the buttons on one row when there is room. Deferred, because a button
 ## that has just been shown does not know its size yet.
-func _fit_actions() -> void:
+func _fit_row(row: Control) -> void:
 	var width := 0.0
-	for button: Control in %Actions.get_children():
+	for button: Control in row.get_children():
 		if button.visible:
 			width += button.get_combined_minimum_size().x + 8
-	%Actions.custom_minimum_size.x = 0.0 if _narrow else width
+	row.custom_minimum_size.x = 0.0 if _narrow else width
 
 
 func _note_fits() -> bool:
@@ -384,6 +438,15 @@ func _fail(message: String) -> void:
 func _on_copy_pressed() -> void:
 	DisplayServer.clipboard_set(Soap.note_as_text(_note))
 	copy_button.text = "Copied"
+
+
+func _on_save_pressed() -> void:
+	if OS.has_feature("web"):
+		# A page can't open the visitor's folders, so the note is a download.
+		var text := Soap.note_as_text(_note) + "\n"
+		JavaScriptBridge.download_buffer(text.to_utf8_buffer(), "soap-note.txt", "text/plain")
+	else:
+		save_dialog.popup_centered()
 
 
 func _on_save_path_chosen(path: String) -> void:

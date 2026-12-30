@@ -66,6 +66,9 @@ func set_narrow(narrow: bool) -> void:
 	add_theme_constant_override("margin_top", 14 if narrow else 10)
 	add_theme_constant_override("margin_bottom", (16 if narrow else 12) + (36 if torn else 0))
 	custom_minimum_size.y = 0 if narrow else 112
+	for row: Control in _rows.values():
+		# Big enough for a fingertip.
+		row.custom_minimum_size.y = 44 if narrow else 0
 	queue_redraw()
 
 
@@ -131,10 +134,10 @@ func _add_line(statement: Dictionary) -> void:
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.add_theme_font_override("font", Style.font(600))
 	line.add_theme_font_size_override("font_size", 19)
-	line.add_theme_stylebox_override("normal", Style.box(Color.TRANSPARENT, 8, 10, 5))
-	line.add_theme_stylebox_override("hover", Style.box(Color(1, 1, 1, 0.35), 8, 10, 5))
-	line.add_theme_stylebox_override("pressed", Style.box(Style.INK, 8, 10, 5))
-	line.add_theme_stylebox_override("hover_pressed", Style.box(Style.INK, 8, 10, 5))
+	line.add_theme_stylebox_override("normal", Style.box(Color.TRANSPARENT, 8, 10, 3))
+	line.add_theme_stylebox_override("hover", Style.box(Color(1, 1, 1, 0.35), 8, 10, 3))
+	line.add_theme_stylebox_override("pressed", Style.box(Style.INK, 8, 10, 3))
+	line.add_theme_stylebox_override("hover_pressed", Style.box(Style.INK, 8, 10, 3))
 	line.add_theme_stylebox_override("focus", _focus_ring())
 	for state in ["", "_hover", "_focus"]:
 		line.add_theme_color_override("font%s_color" % state, Style.INK)
