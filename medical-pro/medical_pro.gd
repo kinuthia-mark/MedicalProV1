@@ -7,6 +7,7 @@ extends Control
 const Soap := preload("res://soap_logic.gd")
 
 var _api_key := ""
+var _turn_count := 0
 
 @onready var input_field: TextEdit = %TranscriptInput
 @onready var output_field: TextEdit = %OutputDisplay
@@ -81,6 +82,7 @@ func _on_generate_pressed() -> void:
 		_set_note("Error: could not send the request (code %d)." % err, false)
 		return
 
+	_turn_count = Soap.split_turns(transcript).size()
 	# Stop double submissions while a request is in flight.
 	generate_button.disabled = true
 	_set_note("", false)
@@ -103,18 +105,21 @@ func _on_request_completed(
 		_set_status("Failed")
 		return
 
-	var note := Soap.extract_text(data)
-	if note.is_empty():
-		_set_note("Gemini returned an empty response. Try a longer transcript.", false)
-		_set_status("Empty response")
-	else:
-		_set_note(note, true)
-		# Flag an incomplete note so it is never copied without being checked.
-		var missing := Soap.missing_sections(note)
-		if missing.is_empty():
-			_set_status("Note ready")
-		else:
-			_set_status("Check note: missing " + ", ".join(missing))
+	var reply := Soap.read_reply(data)
+	if reply.blocked != "":
+		_set_note("Gemini refused this consultation (%s)." % reply.blocked, false)
+		_set_status("Refused")
+		return
+
+	var note := Soap.parse_note(reply.answer, _turn_count, reply.finish_reason)
+	if note.statements.is_empty():
+		var reason: String = reply.finish_reason if reply.finish_reason != "" else "no reason given"
+		_set_note("Gemini stopped without writing a note (%s). Try again." % reason, false)
+		_set_status("No note")
+		return
+	# An incomplete note is shown, but cannot be copied or saved.
+	_set_note(Soap.note_as_text(note), note.incomplete == "")
+	_set_status(Soap.headline(note))
 
 
 func _on_copy_pressed() -> void:

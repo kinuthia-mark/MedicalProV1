@@ -114,11 +114,11 @@ func _test_split_turns() -> void:
 - Consumes: `split_turns`
 - Produces: `request_body(transcript: String, template: String = "General", max_tokens: int = MAX_OUTPUT_TOKENS) -> String`; `read_reply(data) -> Dictionary` returning `{answer: String, finish_reason: String, blocked: String}`
 
-- [ ] **Step 1: Write failing tests:** the prompt contains `[2] Patient: Better.` for the second turn, `END`, the four letters and the template guidance; `max_tokens` reaches `generationConfig.maxOutputTokens`. `read_reply` joins `parts` `"S | a"` and `" | 1"` into `"S | a | 1"`, skips a part with `thought: true`, returns `MAX_TOKENS` from `finishReason`, returns `SAFETY` from `promptFeedback.blockReason` in `blocked`, and returns three empty strings for `null`, `{}`, `{"candidates": ["oops"]}` and `"not json"`.
-- [ ] **Step 2:** Run the tests. Expected: the new checks fail.
-- [ ] **Step 3:** Implement. Set `MAX_OUTPUT_TOKENS := 4000`, because sources make answers longer. The prompt keeps today's rules (only what is in the transcript, no questions), and adds: one short statement per line, source numbers must be the turns that support it, use `-` when none does. Remove `extract_text`, `missing_sections` and their tests, which this replaces.
-- [ ] **Step 4:** Run the tests. Expected: `0 failed`.
-- [ ] **Step 5:** Commit "Ask Gemini for sources and read its stop reason".
+- [x] **Step 1: Write failing tests:** the prompt contains `[2] Patient: Better.` for the second turn, `END`, the four letters and the template guidance; `max_tokens` reaches `generationConfig.maxOutputTokens`. `read_reply` joins `parts` `"S | a"` and `" | 1"` into `"S | a | 1"`, skips a part with `thought: true`, returns `MAX_TOKENS` from `finishReason`, returns `SAFETY` from `promptFeedback.blockReason` in `blocked`, and returns three empty strings for `null`, `{}`, `{"candidates": ["oops"]}` and `"not json"`.
+- [x] **Step 2:** Run the tests. Expected: the new checks fail.
+- [x] **Step 3:** Implement. Set `MAX_OUTPUT_TOKENS := 4000`, because sources make answers longer. The prompt keeps today's rules (only what is in the transcript, no questions), and adds: one short statement per line, source numbers must be the turns that support it, use `-` when none does. Remove `extract_text`, `missing_sections` and their tests, which this replaces.
+- [x] **Step 4:** Run the tests. Expected: `0 failed`.
+- [x] **Step 5:** Commit "Ask Gemini for sources and read its stop reason".
 
 ### Task 3: Draw the new screen
 

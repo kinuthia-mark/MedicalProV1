@@ -16,16 +16,28 @@ const KEY_FILE := "user://gemini_api_key.txt"
 
 # Generation settings. Low temperature keeps the note factual and consistent.
 const TEMPERATURE := 0.1
-const MAX_OUTPUT_TOKENS := 1000
+# A long note with sources must fit, because a cut-off note cannot be used.
+const MAX_OUTPUT_TOKENS := 4000
 const REQUEST_TIMEOUT_SECONDS := 60.0
 
-# The first %s is the template's extra guidance, the second the transcript.
+# The first %s is the template's extra guidance, the second the numbered transcript.
+# parse_note() reads the answer format described here, so change them together.
 const PROMPT := (
-	"TASK: Convert the transcript below into a SOAP note.\n"
-	+ "FORMAT: Use the headings SUBJECTIVE, OBJECTIVE, ASSESSMENT and PLAN.\n"
+	"TASK: Convert the numbered transcript below into a SOAP note.\n"
+	+ "FORMAT: Write one short statement per line, as: section | statement | turn numbers\n"
+	+ "Use S for Subjective, O for Objective, A for Assessment and P for Plan. Example:\n"
+	+ "S | Headache for three days. | 2,4\n"
+	+ "O | Vital signs: Not documented | -\n"
+	+ "A | Tension headache. | 7\n"
+	+ "P | Paracetamol when needed. | 7\n"
+	+ "END\n"
 	+ "RULES: Only use information that is in the transcript. "
-	+ "If something was not discussed, write 'Not documented'. "
-	+ "Do not ask questions and do not introduce yourself.\n"
+	+ "The turn numbers must be the turns that support the statement. "
+	+ "If no turn supports it, write - instead of a number. "
+	+ "Include every section, in the order S, O, A, P. "
+	+ "If a section or detail was not discussed, write 'Not documented' after its name. "
+	+ "Write END on its own line when the note is finished. "
+	+ "Do not use Markdown, do not ask questions and do not introduce yourself.\n"
 	+ "%s\n"
 	+ "TRANSCRIPT:\n%s"
 )
@@ -53,7 +65,6 @@ const TEMPLATES := {
 	),
 }
 
-const SECTIONS := ["SUBJECTIVE", "OBJECTIVE", "ASSESSMENT", "PLAN"]
 const SECTION_NAMES := {"S": "SUBJECTIVE", "O": "OBJECTIVE", "A": "ASSESSMENT", "P": "PLAN"}
 
 const EXAMPLE_TRANSCRIPT := (
@@ -90,32 +101,44 @@ static func request_headers(api_key: String) -> PackedStringArray:
 
 static func build_prompt(transcript: String, template: String = "General") -> String:
 	var guidance: String = TEMPLATES.get(template, "")
-	return PROMPT % [guidance, transcript]
+	var numbered := PackedStringArray()
+	for turn in split_turns(transcript):
+		var speaker: String = turn.speaker + ": " if turn.speaker != "" else ""
+		numbered.append("[%d] %s%s" % [numbered.size() + 1, speaker, turn.text])
+	return PROMPT % [guidance, "\n".join(numbered)]
 
 
-static func request_body(transcript: String, template: String = "General") -> String:
+static func request_body(
+	transcript: String, template: String = "General", max_tokens: int = MAX_OUTPUT_TOKENS
+) -> String:
 	var payload := {
 		"contents": [{"parts": [{"text": build_prompt(transcript, template)}]}],
-		"generationConfig": {"temperature": TEMPERATURE, "maxOutputTokens": MAX_OUTPUT_TOKENS},
+		"generationConfig": {"temperature": TEMPERATURE, "maxOutputTokens": max_tokens},
 	}
 	return JSON.stringify(payload)
 
 
-## Pulls candidates[0].content.parts[0].text out of a Gemini response.
-## Returns "" if any part of that path is missing.
-static func extract_text(data) -> String:
+## Reads a Gemini response into {answer, finish_reason, blocked}.
+## Anything missing or malformed is left as "".
+static func read_reply(data) -> Dictionary:
+	var reply := {"answer": "", "finish_reason": "", "blocked": ""}
 	if not data is Dictionary:
-		return ""
-	var candidates = data.get("candidates", [])
+		return reply
+	var feedback = data.get("promptFeedback")
+	if feedback is Dictionary:
+		reply.blocked = str(feedback.get("blockReason", ""))
+	var candidates = data.get("candidates")
 	if not candidates is Array or candidates.is_empty() or not candidates[0] is Dictionary:
-		return ""
-	var content = candidates[0].get("content", {})
-	if not content is Dictionary:
-		return ""
-	var parts = content.get("parts", [])
-	if not parts is Array or parts.is_empty() or not parts[0] is Dictionary:
-		return ""
-	return str(parts[0].get("text", "")).strip_edges()
+		return reply
+	reply.finish_reason = str(candidates[0].get("finishReason", ""))
+	var content = candidates[0].get("content")
+	if content is Dictionary and content.get("parts") is Array:
+		for part in content["parts"]:
+			# Thinking models can return their reasoning as separate parts.
+			if part is Dictionary and not part.get("thought", false):
+				reply.answer += str(part.get("text", ""))
+	reply.answer = reply.answer.strip_edges()
+	return reply
 
 
 static func api_error_message(code: int, data) -> String:
@@ -151,17 +174,6 @@ static func network_error_message(result: int) -> String:
 static func with_note_extension(path: String) -> String:
 	var ext := path.get_extension().to_lower()
 	return path if ext in ["txt", "md"] else path + ".txt"
-
-
-## SOAP headings that are missing from a note. A heading counts if it starts
-## a line, ignoring Markdown marks such as "**" or "#", and in any letter case.
-static func missing_sections(note: String) -> PackedStringArray:
-	var missing := PackedStringArray()
-	for section in SECTIONS:
-		var pattern := RegEx.create_from_string("(?im)^[\\s#*_>-]*%s\\b" % section)
-		if pattern.search(note) == null:
-			missing.append(section)
-	return missing
 
 
 ## Splits a consultation into its non-empty lines. Turn 1 is the first entry.

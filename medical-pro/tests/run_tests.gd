@@ -17,12 +17,11 @@ var _checks := 0
 
 func _init() -> void:
 	_test_request()
-	_test_extract_text()
+	_test_read_reply()
 	_test_error_messages()
 	_test_api_key_loading()
 	_test_note_extension()
 	_test_templates()
-	_test_missing_sections()
 	_test_split_turns()
 	_test_parse_note()
 	_test_flagged_lines()
@@ -42,36 +41,55 @@ func check(condition: bool, label: String) -> void:
 
 func _test_request() -> void:
 	print("request")
-	var body: Dictionary = JSON.parse_string(Soap.request_body("Doctor: Hello"))
+	var talk := "Doctor: How are you?\n\nPatient: Better.\nStill tired"
+	var body: Dictionary = JSON.parse_string(Soap.request_body(talk, "Paediatrics", 50))
 	var prompt: String = body["contents"][0]["parts"][0]["text"]
-	check(prompt.ends_with("TRANSCRIPT:\nDoctor: Hello"), "transcript is appended to the prompt")
-	check(
-		prompt.contains("SUBJECTIVE, OBJECTIVE, ASSESSMENT and PLAN"),
-		"prompt asks for SOAP headings"
-	)
+	check(prompt.contains("[1] Doctor: How are you?\n[2] Patient: Better."), "turns are numbered")
+	check(prompt.ends_with("[3] Still tired"), "a turn with no speaker is numbered too")
+	for line in ["S | ", "O | ", "A | ", "P | "]:
+		check(prompt.contains("\n" + line), "prompt shows the format for " + line.left(1))
+	check(prompt.contains("END"), "prompt asks for the end marker")
 	check(prompt.contains("Not documented"), "prompt forbids guessing")
+	check(prompt.contains("The patient is a child"), "template guidance reaches the prompt")
+	check(body["generationConfig"]["maxOutputTokens"] == 50, "token limit can be set")
 	check(body["generationConfig"]["temperature"] == Soap.TEMPERATURE, "temperature is set")
+	var plain: Dictionary = JSON.parse_string(Soap.request_body(talk))
 	check(
-		Soap.request_body('He said "100%" sure').contains("100%"),
+		plain["generationConfig"]["maxOutputTokens"] == Soap.MAX_OUTPUT_TOKENS,
+		"default token limit"
+	)
+	check(
+		Soap.build_prompt('He said "100%" sure').contains("100%"),
 		"percent signs and quotes in the transcript survive"
 	)
+	var example := Soap.PROMPT.get_slice("Example:\n", 1).get_slice("RULES:", 0)
+	var shown := Soap.parse_note(example, 8, "STOP")
+	check(shown.incomplete == "", "the example in the prompt is a complete note")
+	check(Soap.headline(shown) == "Every line has a source.", "the example in the prompt has sources")
 	var headers := Soap.request_headers("secret-key")
 	check(headers.has("x-goog-api-key: secret-key"), "API key is sent as a header")
 	check(not Soap.request_url().contains("key="), "API key is never in the URL")
 	check(Soap.request_url().contains(Soap.MODEL), "URL uses the configured model")
 
 
-func _test_extract_text() -> void:
-	print("extract_text")
-	var good := {"candidates": [{"content": {"parts": [{"text": "  SUBJECTIVE: cough  "}]}}]}
-	check(Soap.extract_text(good) == "SUBJECTIVE: cough", "reads and trims the note")
-	check(Soap.extract_text({}) == "", "missing candidates")
-	check(Soap.extract_text({"candidates": []}) == "", "empty candidates")
-	check(Soap.extract_text({"candidates": [{}]}) == "", "candidate without content")
-	check(Soap.extract_text({"candidates": [{"content": {"parts": []}}]}) == "", "empty parts")
-	check(Soap.extract_text({"candidates": ["oops"]}) == "", "malformed candidate")
-	check(Soap.extract_text(null) == "", "null body")
-	check(Soap.extract_text("not json") == "", "string body")
+func _test_read_reply() -> void:
+	print("read_reply")
+	var parts := [{"text": "thinking", "thought": true}, {"text": "S | a"}, {"text": " | 1"}]
+	var data := {"candidates": [{"content": {"parts": parts}, "finishReason": "MAX_TOKENS"}]}
+	var reply := Soap.read_reply(data)
+	check(reply.answer == "S | a | 1", "parts are joined, thinking is left out")
+	check(reply.finish_reason == "MAX_TOKENS", "stop reason is read")
+	check(reply.blocked == "", "a normal reply is not blocked")
+	var refused := Soap.read_reply({"promptFeedback": {"blockReason": "SAFETY"}})
+	check(refused.blocked == "SAFETY" and refused.answer == "", "a blocked request is reported")
+	var stopped := Soap.read_reply({"candidates": [{"finishReason": "SAFETY"}]})
+	check(stopped.finish_reason == "SAFETY", "stop reason is read when there is no text")
+
+	var nothing := {"answer": "", "finish_reason": "", "blocked": ""}
+	var broken := [null, {}, "not json", {"candidates": ["oops"]}, {"candidates": []}]
+	broken.append({"candidates": [{"content": {"parts": ["oops", {}]}}], "promptFeedback": "oops"})
+	for item in broken:
+		check(Soap.read_reply(item) == nothing, "malformed reply is empty: " + str(item))
 
 
 func _test_error_messages() -> void:
@@ -115,30 +133,13 @@ func _test_templates() -> void:
 	print("templates")
 	var general := Soap.build_prompt("Doctor: Hi")
 	check(not general.contains("FOCUS:"), "General adds no extra guidance")
-	check(general.ends_with("TRANSCRIPT:\nDoctor: Hi"), "transcript still ends the prompt")
+	check(general.ends_with("[1] Doctor: Hi"), "transcript still ends the prompt")
 	var paeds := Soap.build_prompt("Doctor: Hi", "Paediatrics")
 	check(paeds.contains("The patient is a child"), "Paediatrics guidance is included")
 	check(Soap.build_prompt("x", "Mental health").contains("safety plan"), "Mental health guidance")
 	check(Soap.build_prompt("x", "Follow-up visit").contains("adherence"), "Follow-up guidance")
 	check(Soap.build_prompt("x", "Unknown") == Soap.build_prompt("x"), "unknown template = General")
 	check(Soap.TEMPLATES.has("General"), "General template exists")
-
-
-func _test_missing_sections() -> void:
-	print("missing sections")
-	var full := "SUBJECTIVE:\ncough\nOBJECTIVE:\nclear\nASSESSMENT:\nviral\nPLAN:\nrest"
-	check(Soap.missing_sections(full).is_empty(), "complete note")
-	var markdown := "**Subjective**\na\n## Objective\nb\n- Assessment: c\n> Plan\nd"
-	check(Soap.missing_sections(markdown).is_empty(), "Markdown headings and any case count")
-	var partial := "SUBJECTIVE: cough\nPLAN: rest"
-	check(
-		Soap.missing_sections(partial) == PackedStringArray(["OBJECTIVE", "ASSESSMENT"]),
-		"reports the missing headings in order"
-	)
-	check(
-		Soap.missing_sections("The subjective part of this is unclear").size() == 4,
-		"a word mid-sentence is not a heading"
-	)
 
 
 func _test_split_turns() -> void:
