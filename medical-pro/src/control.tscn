@@ -196,4 +196,4 @@ unique_name_in_owner = true
 title = "Save SOAP note"
 size = Vector2i(720, 480)
 access = 2
-filters = PackedStringArray("*.txt ; Text file", "*.md ; Markdown")
+filters = PackedStringArray("*.txt ; Text file")

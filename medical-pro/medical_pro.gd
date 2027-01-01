@@ -70,6 +70,7 @@ func _ready() -> void:
 	copy_button.pressed.connect(_on_copy_pressed)
 	save_button.pressed.connect(_on_save_pressed)
 	save_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	# With only one file type in the scene, Godot adds .txt to a typed name itself.
 	save_dialog.current_file = "soap-note.txt"
 	save_dialog.file_selected.connect(_on_save_path_chosen)
 	http_request.timeout = Soap.REQUEST_TIMEOUT_SECONDS
@@ -477,7 +478,6 @@ func _on_save_pressed() -> void:
 
 
 func _on_save_path_chosen(path: String) -> void:
-	path = Soap.with_note_extension(path)
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		subline_label.text = "Could not save (error %d)." % FileAccess.get_open_error()

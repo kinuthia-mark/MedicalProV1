@@ -34,6 +34,7 @@ func _initialize() -> void:
 	await _test_no_key()
 	await _test_demo()
 	await _test_copy_result()
+	await _test_save()
 	await _test_real_samples_fit()
 	print("\n%d checks, %d failed" % [_checks, _failures])
 	quit(1 if _failures > 0 else 0)
@@ -332,6 +333,32 @@ func _test_copy_result() -> void:
 	app.show_copy_result(false)
 	check(app.copy_button.text == "Copy note", "never says Copied when it was refused")
 	check(app.subline_label.text.begins_with("Nothing was copied."), "and says what happened")
+
+
+func _test_save() -> void:
+	print("Save")
+	var app := await open_app(1280, 760)
+	await show_answer(app, Soap.EXAMPLE_TRANSCRIPT, COUGH)
+	var typed := ProjectSettings.globalize_path("user://test-note")
+	var saved := typed + ".txt"
+	DirAccess.remove_absolute(saved)
+	await _save_as(app, typed)
+	var note := Soap.note_as_text(app._note) + "\n"
+	check(FileAccess.get_file_as_string(saved) == note, "a name without .txt is saved as .txt")
+
+	var older := FileAccess.open(saved, FileAccess.WRITE)
+	older.store_string("older note")
+	older.close()
+	await _save_as(app, typed)
+	check(FileAccess.get_file_as_string(saved) == "older note", "never replaces a file unasked")
+	DirAccess.remove_absolute(saved)
+
+
+func _save_as(app: Control, path: String) -> void:
+	app.save_button.pressed.emit()
+	app.save_dialog.current_path = path
+	app.save_dialog.get_ok_button().pressed.emit()
+	await settle()
 
 
 func _test_real_samples_fit() -> void:

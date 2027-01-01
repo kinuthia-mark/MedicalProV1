@@ -174,12 +174,6 @@ static func network_error_message(result: int) -> String:
 			return "Error: the request failed (result code %d)." % result
 
 
-## Makes sure a saved note ends in .txt or .md.
-static func with_note_extension(path: String) -> String:
-	var ext := path.get_extension().to_lower()
-	return path if ext in ["txt", "md"] else path + ".txt"
-
-
 ## Splits a consultation into its non-empty lines. Turn 1 is the first entry.
 ## speaker is "" when a line does not start with a short "Name: ".
 static func split_turns(transcript: String) -> Array[Dictionary]:
@@ -252,10 +246,11 @@ static func parse_note(answer: String, turn_count: int, finish_reason: String) -
 ## Turn numbers from "2,4" or "2-4", sorted, without any that do not exist.
 static func _read_sources(column: String, turn_count: int) -> Array[int]:
 	var sources: Array[int] = []
-	for item in column.split(","):
-		var ends := item.split("-")
-		var first := ends[0].strip_edges().to_int()
-		var last := ends[-1].strip_edges().to_int()
+	# Matched as numbers, because "2 4".to_int() is 24.
+	var turn_pattern := RegEx.create_from_string("(\\d+)(?:\\s*-\\s*(\\d+))?")
+	for item in turn_pattern.search_all(column):
+		var first := item.get_string(1).to_int()
+		var last := item.get_string(2).to_int() if item.get_string(2) else first
 		if first < 1 or last > turn_count:
 			continue
 		for number in range(first, last + 1):

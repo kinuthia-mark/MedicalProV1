@@ -20,7 +20,6 @@ func _init() -> void:
 	_test_read_reply()
 	_test_error_messages()
 	_test_api_key_loading()
-	_test_note_extension()
 	_test_templates()
 	_test_split_turns()
 	_test_parse_note()
@@ -124,13 +123,6 @@ func _test_api_key_loading() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
-func _test_note_extension() -> void:
-	print("save path")
-	check(Soap.with_note_extension("/tmp/note") == "/tmp/note.txt", "adds .txt")
-	check(Soap.with_note_extension("/tmp/note.md") == "/tmp/note.md", "keeps .md")
-	check(Soap.with_note_extension("/tmp/note.TXT") == "/tmp/note.TXT", "keeps .TXT")
-
-
 func _test_templates() -> void:
 	print("templates")
 	var general := Soap.build_prompt("Doctor: Hi")
@@ -175,6 +167,8 @@ func _test_parse_note() -> void:
 
 	var ranged := Soap.parse_note(GOOD.replace("Dry cough | 2", "Dry cough | 2-4, 2"), 8, "STOP")
 	check(ranged.statements[0].sources == [2, 3, 4], "range is expanded, repeats removed")
+	var spaced := Soap.parse_note(GOOD.replace("Dry cough | 2", "Dry cough | 2 4"), 30, "STOP")
+	check(spaced.statements[0].sources == [2, 4], "a missing comma is not read as turn 24")
 	var piped := Soap.parse_note(GOOD.replace("Dry cough", "BP 120|80"), 8, "STOP")
 	check(piped.statements[0].text == "BP 120|80", "pipe in the text survives")
 	var fenced := Soap.parse_note("```\n" + GOOD + "\n```", 8, "STOP")

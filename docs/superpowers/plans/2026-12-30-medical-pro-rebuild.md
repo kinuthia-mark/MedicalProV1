@@ -187,8 +187,8 @@ func _test_split_turns() -> void:
 
 **Files:** Modify `README.md`, `docs/screenshots/app.png`; create `../revamp-workfiles/pr-descriptions/medpro3.md`
 
-- [ ] **Step 1:** Rewrite the README, shorter: demo link and screenshot first, what the source check does and does not prove, how to run it with a key, limits (including screen readers in the browser demo), tests with their real counts.
-- [ ] **Step 2:** One live desktop run from a pasted consultation, with a template, Copy and Save.
-- [ ] **Step 3:** Run lint, both test files and the web export once more. Review the whole branch diff.
+- [x] **Step 1:** Rewrite the README, shorter: demo link and screenshot first, what the source check does and does not prove, how to run it with a key, limits (including screen readers in the browser demo), tests with their real counts.
+- [x] **Step 2:** One live desktop run from a pasted consultation, with a template, Copy and Save.
+- [x] **Step 3:** Run lint, both test files and the web export once more. Review the whole branch diff.
 - [ ] **Step 4 (needs Mark):** After his yes, push and open the PR. After a second yes, turn on Pages and merge.
 - [ ] **Step 5:** Open the live demo on laptop and phone sizes. Update the profile README entry through its own PR, then the folder README and `Personal/areas/income.md`.
