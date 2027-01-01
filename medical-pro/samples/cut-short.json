@@ -1,0 +1,9 @@
+{
+	"name": "Note cut short",
+	"transcript": "Doctor: How have you been since we changed your tablets?\nPatient: Better. Fewer headaches. I missed maybe two doses.\nDoctor: Today it's 138 over 86, down from 152 over 94.\nDoctor: That's improving. Stay on the same dose.\nDoctor: Cut down on salt, and come back in four weeks with your home readings.",
+	"model": "gemini-3.1-flash-lite",
+	"recorded": "2026-12-30",
+	"note_origin": "AI output, length limit lowered to 90",
+	"finish_reason": "MAX_TOKENS",
+	"answer": "S | Patient reports feeling better with fewer headaches. | 2\nS | Patient reports missing approximately two doses of medication. | 2\nO | Blood pressure: 138/86 mmHg. | 3\nO | Previous blood pressure: 152/94 mmHg. | 3\nA | Improving blood pressure. | 4\nP | Continue current medication dosage. | 4"
+}

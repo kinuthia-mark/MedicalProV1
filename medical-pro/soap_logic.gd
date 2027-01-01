@@ -16,16 +16,32 @@ const KEY_FILE := "user://gemini_api_key.txt"
 
 # Generation settings. Low temperature keeps the note factual and consistent.
 const TEMPERATURE := 0.1
-const MAX_OUTPUT_TOKENS := 1000
+# A long note with sources must fit, because a cut-off note cannot be used.
+const MAX_OUTPUT_TOKENS := 4000
 const REQUEST_TIMEOUT_SECONDS := 60.0
 
-# The first %s is the template's extra guidance, the second the transcript.
+# The first %s is the template's extra guidance, the second the numbered transcript.
+# parse_note() reads the answer format described here, so change them together.
 const PROMPT := (
-	"TASK: Convert the transcript below into a SOAP note.\n"
-	+ "FORMAT: Use the headings SUBJECTIVE, OBJECTIVE, ASSESSMENT and PLAN.\n"
+	"TASK: Convert the numbered transcript below into a SOAP note.\n"
+	+ "FORMAT: Write one short statement per line, as: section | statement | turn numbers\n"
+	+ "Use S for Subjective, O for Objective, A for Assessment and P for Plan. Example:\n"
+	+ "S | Headache for three days. | 2,4\n"
+	+ "O | Vital signs: Not documented | -\n"
+	+ "A | Tension headache. | 7\n"
+	+ "P | Paracetamol when needed. | 7\n"
+	+ "END\n"
 	+ "RULES: Only use information that is in the transcript. "
-	+ "If something was not discussed, write 'Not documented'. "
-	+ "Do not ask questions and do not introduce yourself.\n"
+	+ "Do not make it stronger, weaker or more certain than it was said. "
+	+ "If the clinician only thinks something, write 'likely'. "
+	+ "Anything the patient or family reports goes in S, even a temperature. "
+	+ "Only what the clinician measured or observed goes in O. "
+	+ "The turn numbers must be the turns that support the statement. "
+	+ "If no turn supports it, write - instead of a number. "
+	+ "Include every section, in the order S, O, A, P. "
+	+ "If a section or detail was not discussed, write 'Not documented' after its name. "
+	+ "Write END on its own line when the note is finished. "
+	+ "Do not use Markdown, do not ask questions and do not introduce yourself.\n"
 	+ "%s\n"
 	+ "TRANSCRIPT:\n%s"
 )
@@ -53,7 +69,7 @@ const TEMPLATES := {
 	),
 }
 
-const SECTIONS := ["SUBJECTIVE", "OBJECTIVE", "ASSESSMENT", "PLAN"]
+const SECTION_NAMES := {"S": "SUBJECTIVE", "O": "OBJECTIVE", "A": "ASSESSMENT", "P": "PLAN"}
 
 const EXAMPLE_TRANSCRIPT := (
 	"Doctor: What brings you in today?\n"
@@ -89,32 +105,44 @@ static func request_headers(api_key: String) -> PackedStringArray:
 
 static func build_prompt(transcript: String, template: String = "General") -> String:
 	var guidance: String = TEMPLATES.get(template, "")
-	return PROMPT % [guidance, transcript]
+	var numbered := PackedStringArray()
+	for turn in split_turns(transcript):
+		var speaker: String = turn.speaker + ": " if turn.speaker != "" else ""
+		numbered.append("[%d] %s%s" % [numbered.size() + 1, speaker, turn.text])
+	return PROMPT % [guidance, "\n".join(numbered)]
 
 
-static func request_body(transcript: String, template: String = "General") -> String:
+static func request_body(
+	transcript: String, template: String = "General", max_tokens: int = MAX_OUTPUT_TOKENS
+) -> String:
 	var payload := {
 		"contents": [{"parts": [{"text": build_prompt(transcript, template)}]}],
-		"generationConfig": {"temperature": TEMPERATURE, "maxOutputTokens": MAX_OUTPUT_TOKENS},
+		"generationConfig": {"temperature": TEMPERATURE, "maxOutputTokens": max_tokens},
 	}
 	return JSON.stringify(payload)
 
 
-## Pulls candidates[0].content.parts[0].text out of a Gemini response.
-## Returns "" if any part of that path is missing.
-static func extract_text(data) -> String:
+## Reads a Gemini response into {answer, finish_reason, blocked}.
+## Anything missing or malformed is left as "".
+static func read_reply(data) -> Dictionary:
+	var reply := {"answer": "", "finish_reason": "", "blocked": ""}
 	if not data is Dictionary:
-		return ""
-	var candidates = data.get("candidates", [])
+		return reply
+	var feedback = data.get("promptFeedback")
+	if feedback is Dictionary:
+		reply.blocked = str(feedback.get("blockReason", ""))
+	var candidates = data.get("candidates")
 	if not candidates is Array or candidates.is_empty() or not candidates[0] is Dictionary:
-		return ""
-	var content = candidates[0].get("content", {})
-	if not content is Dictionary:
-		return ""
-	var parts = content.get("parts", [])
-	if not parts is Array or parts.is_empty() or not parts[0] is Dictionary:
-		return ""
-	return str(parts[0].get("text", "")).strip_edges()
+		return reply
+	reply.finish_reason = str(candidates[0].get("finishReason", ""))
+	var content = candidates[0].get("content")
+	if content is Dictionary and content.get("parts") is Array:
+		for part in content["parts"]:
+			# Thinking models can return their reasoning as separate parts.
+			if part is Dictionary and not part.get("thought", false):
+				reply.answer += str(part.get("text", ""))
+	reply.answer = reply.answer.strip_edges()
+	return reply
 
 
 static func api_error_message(code: int, data) -> String:
@@ -146,18 +174,113 @@ static func network_error_message(result: int) -> String:
 			return "Error: the request failed (result code %d)." % result
 
 
-## Makes sure a saved note ends in .txt or .md.
-static func with_note_extension(path: String) -> String:
-	var ext := path.get_extension().to_lower()
-	return path if ext in ["txt", "md"] else path + ".txt"
+## Splits a consultation into its non-empty lines. Turn 1 is the first entry.
+## speaker is "" when a line does not start with a short "Name: ".
+static func split_turns(transcript: String) -> Array[Dictionary]:
+	var speaker_pattern := RegEx.create_from_string("^(\\p{L}[^:]{0,29}):\\s+(.+)$")
+	var turns: Array[Dictionary] = []
+	for raw in transcript.split("\n"):
+		var line := raw.strip_edges()
+		if line.is_empty():
+			continue
+		var found := speaker_pattern.search(line)
+		if found:
+			turns.append({"speaker": found.get_string(1), "text": found.get_string(2)})
+		else:
+			turns.append({"speaker": "", "text": line})
+	return turns
 
 
-## SOAP headings that are missing from a note. A heading counts if it starts
-## a line, ignoring Markdown marks such as "**" or "#", and in any letter case.
-static func missing_sections(note: String) -> PackedStringArray:
-	var missing := PackedStringArray()
-	for section in SECTIONS:
-		var pattern := RegEx.create_from_string("(?im)^[\\s#*_>-]*%s\\b" % section)
-		if pattern.search(note) == null:
-			missing.append(section)
-	return missing
+## Reads an answer in the "S | statement | 2,4" format, ending with END.
+##
+## Returns {statements, incomplete}. Each statement is {section, text, sources, state}:
+##   "ok"     at least one source exists in the consultation
+##   "check"  no usable source, or the line could not be read
+##   "none"   "Not documented", which needs no source
+## incomplete is "", "stopped" (the AI did not finish) or "missing" (a section is absent).
+## A source that exists is not proof that it supports the statement.
+static func parse_note(answer: String, turn_count: int, finish_reason: String) -> Dictionary:
+	var line_pattern := RegEx.create_from_string("^([SOAP])\\s*\\|\\s*(.*\\S)\\s*\\|([\\d\\s,-]*)$")
+	var section_pattern := RegEx.create_from_string("^([SOAP])\\s*\\|\\s*(.*)$")
+	var not_documented := RegEx.create_from_string("(?i)^([^,.;]{1,40}: )?not documented\\.?$")
+	var statements: Array[Dictionary] = []
+	var sections_read := {}
+	var section := "S"
+	var ended := false
+	for raw in answer.split("\n"):
+		var line := raw.strip_edges()
+		if line.is_empty() or line.begins_with("```"):
+			continue
+		if line == "END":
+			ended = true
+			continue
+		var text := line
+		var sources: Array[int] = []
+		var state := "check"
+		var found := line_pattern.search(line)
+		if found:
+			section = found.get_string(1)
+			sections_read[section] = true
+			text = found.get_string(2)
+			if not_documented.search(text):
+				state = "none"
+			else:
+				sources = _read_sources(found.get_string(3), turn_count)
+				state = "check" if sources.is_empty() else "ok"
+		else:
+			# Keep what the AI wrote, but never trust a line that is out of format.
+			var partial := section_pattern.search(line)
+			if partial:
+				section = partial.get_string(1)
+				text = partial.get_string(2)
+		statements.append({"section": section, "text": text, "sources": sources, "state": state})
+
+	var incomplete := ""
+	if finish_reason != "STOP" or not ended:
+		incomplete = "stopped"
+	elif sections_read.size() < SECTION_NAMES.size():
+		incomplete = "missing"
+	return {"statements": statements, "incomplete": incomplete}
+
+
+## Turn numbers from "2,4" or "2-4", sorted, without any that do not exist.
+static func _read_sources(column: String, turn_count: int) -> Array[int]:
+	var sources: Array[int] = []
+	# Matched as numbers, because "2 4".to_int() is 24.
+	var turn_pattern := RegEx.create_from_string("(\\d+)(?:\\s*-\\s*(\\d+))?")
+	for item in turn_pattern.search_all(column):
+		var first := item.get_string(1).to_int()
+		var last := item.get_string(2).to_int() if item.get_string(2) else first
+		if first < 1 or last > turn_count:
+			continue
+		for number in range(first, last + 1):
+			if not sources.has(number):
+				sources.append(number)
+	sources.sort()
+	return sources
+
+
+static func headline(note: Dictionary) -> String:
+	if note.incomplete != "":
+		return "This note is incomplete."
+	var flagged: int = note.statements.filter(func(s): return s.state == "check").size()
+	match flagged:
+		0:
+			return "Every line has a source."
+		1:
+			return "One line has no source."
+		_:
+			return "%d lines have no source." % flagged
+
+
+## The note as plain text for Copy and Save. Flagged lines stay marked.
+static func note_as_text(note: Dictionary) -> String:
+	var blocks := PackedStringArray()
+	for section in SECTION_NAMES:
+		var lines := PackedStringArray([SECTION_NAMES[section] + ":"])
+		for statement in note.statements:
+			if statement.section == section:
+				var mark := " [Check: no source]" if statement.state == "check" else ""
+				lines.append(statement.text + mark)
+		blocks.append("\n".join(lines))
+	return "\n\n".join(blocks)

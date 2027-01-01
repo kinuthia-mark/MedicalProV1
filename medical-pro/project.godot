@@ -12,13 +12,17 @@ config_version=5
 
 config/name="medical-pro"
 run/main_scene="uid://dkfcaksttyq7q"
-config/features=PackedStringArray("4.6", "Forward Plus")
+config/features=PackedStringArray("4.6", "GL Compatibility")
+boot_splash/bg_color=Color(0.0392157, 0.203922, 0.211765, 1)
 config/icon="res://icon.svg"
 
-[physics]
+[display]
 
-3d/physics_engine="Jolt Physics"
+window/size/viewport_width=1280
+window/size/viewport_height=760
 
 [rendering]
 
-rendering_device/driver.windows="d3d12"
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.0392157, 0.203922, 0.211765, 1)

@@ -1,335 +1,60 @@
 # Medical-Pro
 
+**[Try it in your browser](https://kinuthia-mark.github.io/MedicalProV1/)** (about 10 MB, no sign-up, made-up patients)
+
 [![CI](https://github.com/kinuthia-mark/MedicalProV1/actions/workflows/ci.yml/badge.svg)](https://github.com/kinuthia-mark/MedicalProV1/actions/workflows/ci.yml)
-![Godot](https://img.shields.io/badge/Godot-4.6-478CBF?logo=godotengine&logoColor=white)
-![GDScript](https://img.shields.io/badge/language-GDScript-355570)
-![Gemini API](https://img.shields.io/badge/AI-Gemini%20API-8E75B2?logo=googlegemini&logoColor=white)
-![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-A small desktop app that turns a doctor-patient conversation transcript into a structured SOAP note, built with Godot 4 and Google's Gemini API.
+![A consultation on the left, joined by coloured bands to the four sections of its SOAP note. One line is marked "No source given. Check it."](docs/screenshots/app.png)
 
-Paste a transcript, press one button, and get back a note split into Subjective, Objective, Assessment and Plan, ready to copy into an EHR or save as a file.
+Medical-Pro turns a written consultation into a SOAP note (Subjective, Objective, Assessment, Plan) and shows who said each line. It is built with Godot 4 and Google's Gemini API.
 
-![Medical-Pro with an example transcript and the generated SOAP note](docs/screenshots/app.png)
+- **Pick a line** to light up the part of the consultation it came from.
+- **A line with no source is marked**, on screen and in the copied text.
+- **An unfinished note can't be copied or saved**, so missing steps don't go unnoticed.
 
-*The screenshot is rendered automatically in CI by `tools/capture.gd`, so it always matches the current UI.*
+The browser demo shows three recorded Gemini answers, read by the same code as live ones. Each is labelled with its model and date, and with anything changed: one was cut short with a low length limit, and one had a line added by hand to show the warning. Writing new notes needs the desktop app.
 
----
+## What the source check proves
 
-## What it does
+The app numbers the consultation and asks Gemini to name the lines behind each statement. It then checks that those lines exist. It does **not** check that they support the statement, so a wrong line can still have a source. A clinician must read every note.
 
-A clinician records and transcribes a consultation, then pastes the transcript into Medical-Pro. The app sends it to Gemini with a fixed instruction and shows the SOAP note that comes back.
+## Run it with your own key
 
-The instruction tells the model to use only what is in the transcript, to write "Not documented" for anything that was not discussed, and not to ask follow-up questions or add small talk.
+1. Install [Godot 4.6](https://godotengine.org/download) and clone this repository.
+2. Create a key in [Google AI Studio](https://aistudio.google.com/app/apikey).
+3. Set it as `GEMINI_API_KEY`, or save it in `gemini_api_key.txt`. With no key, the app shows the exact folder for that file.
+4. Open `medical-pro/` in Godot and press F5.
+5. Paste a consultation, choose a visit type and press **Generate note**.
 
----
+The key stays out of the project, the web build and error messages.
 
-## Getting started
+## Limits
 
-### 1. Get the code
+- **Not a medical device.** The AI can miss or misword things.
+- **Live notes send the consultation to Google.** Don't use real patient details without an agreement that covers it.
+- **Nothing is stored** unless you press Save, which writes a plain text file.
+- **The browser demo works poorly with screen readers**, because Godot draws the page itself. It does work by keyboard.
 
-```bash
-git clone https://github.com/kinuthia-mark/MedicalProV1.git
-cd MedicalProV1
-```
+## Code and tests
 
-### 2. Get a Gemini API key
-
-- Go to [aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey)
-- Click **Create API key** and copy it
-
-### 3. Give the app your key
-
-The key is never stored in the project. Use one of these:
-
-**Option A: environment variable**
-
-```bash
-# Windows (PowerShell)
-$env:GEMINI_API_KEY = "your-key"
-
-# macOS / Linux
-export GEMINI_API_KEY="your-key"
-```
-
-Then start Godot from the same terminal.
-
-**Option B: key file**
-
-Save the key on its own in a file called `gemini_api_key.txt` in Godot's user data folder for this project:
-
-| OS | Folder |
+| File in `medical-pro/` | What it does |
 |---|---|
-| Windows | `%APPDATA%\Godot\app_userdata\medical-pro\` |
-| macOS | `~/Library/Application Support/Godot/app_userdata/medical-pro/` |
-| Linux | `~/.local/share/godot/app_userdata/medical-pro/` |
+| `soap_logic.gd` | Builds the request, reads the answer and checks sources. No screen or network |
+| `medical_pro.gd` | The app's states, buttons and network call |
+| `src/` | The screen: speech bubbles, section blocks and bands |
+| `samples/` | The recorded answers, made with `tools/record_sample.gd` |
 
-If no key is found, the app shows the exact path it looked in and disables the Generate button.
-
-### 4. Run it
-
-Open the `medical-pro/` folder in Godot 4.6 or newer and press **Run** (F5). Paste a transcript (or press **Load example**) and click **Generate SOAP Note**.
-
-### Using the app
-
-| Control | What it does |
-|---|---|
-| **Load example** | Fills in a short sample consultation so you can try the app straight away |
-| **Clear** | Empties both boxes |
-| **Template picker** | General, Paediatrics, Mental health or Follow-up visit. Each adds guidance to the prompt, for example weight-based doses for children or a risk assessment and safety plan for mental health |
-| **Generate SOAP Note** | Sends the transcript to Gemini. The button is disabled until the answer arrives, so a note cannot be requested twice |
-| **Copy** | Puts the note on the clipboard, ready to paste into an EHR |
-| **Save...** | Saves the note as a `.txt` or `.md` file |
-| Status (top right) | Ready, Generating..., Note ready, Copied, Saved, or what went wrong. If the note is missing any of the four SOAP headings it says **Check note: missing ...** so an incomplete note is never copied unnoticed |
-
-Copy and Save stay disabled until there is a real note, so an error message can never be saved as if it were a note.
-
----
-
-## The user flow
-
-```mermaid
-flowchart TD
-    A["Clinician"] -->|Pastes transcript| B["Input field"]
-    B -->|Clicks button| C["Generate SOAP Note"]
-    C -->|Validates input| D{Empty?}
-    D -->|Yes| E["Error message"]
-    D -->|No| F["Send to Gemini API"]
-    F -->|HTTPS POST| G["Gemini<br/>Flash-Lite"]
-    G -->|Returns JSON| I["Parse response"]
-    I -->|Display| J["SOAP note"]
-    J -->|Clinician| K["Copy to EHR"]
-
-    style A fill:#1a1a1a,color:#fff,stroke:#333,stroke-width:2px
-    style B fill:#1a1a1a,color:#fff,stroke:#333,stroke-width:2px
-    style C fill:#1a1a1a,color:#fff,stroke:#333,stroke-width:2px
-    style D fill:#1a1a1a,color:#fff,stroke:#333,stroke-width:2px
-    style E fill:#c41e3a,color:#fff,stroke:#8b0000,stroke-width:2px
-    style F fill:#2d5016,color:#fff,stroke:#1a3a1a,stroke-width:2px
-    style G fill:#1565c0,color:#fff,stroke:#0c3c88,stroke-width:2px
-    style I fill:#2d5016,color:#fff,stroke:#1a3a1a,stroke-width:2px
-    style J fill:#2d5016,color:#fff,stroke:#1a3a1a,stroke-width:2px
-    style K fill:#1a1a1a,color:#fff,stroke:#333,stroke-width:2px
-```
-
----
-
-## System architecture
-
-```mermaid
-graph TB
-    subgraph GODOT["Godot 4.6 app"]
-        UI["UI layer<br/>src/control.tscn"]
-        LOGIC["UI wiring<br/>medical_pro.gd"]
-        CORE["Request + parsing<br/>soap_logic.gd"]
-        HTTP["HTTPRequest<br/>node"]
-    end
-
-    subgraph EXTERNAL["External"]
-        API["Google Gemini API<br/>generativelanguage.googleapis.com"]
-    end
-
-    subgraph OUTPUT["Result"]
-        SOAP["SOAP note"]
-    end
-
-    UI -->|User input| LOGIC
-    LOGIC -->|asks for body, headers| CORE
-    LOGIC -->|Sends request| HTTP
-    HTTP -->|POST JSON, key in header| API
-    API -->|Returns JSON| HTTP
-    HTTP -->|request_completed signal| LOGIC
-    LOGIC -->|Parse and show| UI
-    UI -->|Display| SOAP
-
-    style GODOT fill:#2c2c2c,color:#fff,stroke:#666,stroke-width:2px
-    style UI fill:#1a1a1a,color:#fff,stroke:#444
-    style LOGIC fill:#1a1a1a,color:#fff,stroke:#444
-    style HTTP fill:#1a1a1a,color:#fff,stroke:#444
-    style CORE fill:#1a1a1a,color:#fff,stroke:#444
-    style API fill:#1565c0,color:#fff,stroke:#0c3c88,stroke-width:2px
-    style SOAP fill:#2d5016,color:#fff,stroke:#1a3a1a,stroke-width:2px
-    style OUTPUT fill:#2c2c2c,color:#fff,stroke:#666,stroke-width:2px
-    style EXTERNAL fill:#2c2c2c,color:#fff,stroke:#666,stroke-width:2px
-```
-
----
-
-## What happens inside the app
-
-```mermaid
-sequenceDiagram
-    actor User as Clinician
-    participant Godot
-    participant Script as medical_pro.gd
-    participant HTTP as HTTPRequest
-    participant Gemini as Gemini API
-
-    Godot->>Script: _ready()
-    Script->>Script: Load API key (env var or key file)
-    User->>Godot: Pastes transcript
-    User->>Godot: Clicks "Generate SOAP Note"
-    Godot->>Script: _on_generate_pressed()
-    Script->>Script: Validate input
-    alt Input empty
-        Script-->>Godot: Show error
-    else Input valid
-        Script->>Script: Build SOAP prompt, disable button
-        Script->>HTTP: request() POST
-        HTTP->>Gemini: Transcript + instruction
-        Gemini-->>HTTP: JSON response
-        HTTP->>Script: request_completed signal
-        Script->>Script: Check status, extract text
-        Script->>Godot: Show SOAP note or a clear error
-        Godot-->>User: Output, button enabled again
-    end
-```
-
----
-
-## Example
-
-**Input (raw transcript):**
-```
-Doctor: What brings you in today?
-Patient: I've had this cough for two weeks. It's dry, keeps me up at night.
-Doctor: Any fever?
-Patient: No, nothing like that. Temperature's been normal.
-Doctor: Let me listen to your chest.
-Doctor: Lungs are clear. I think this is viral. Rest, fluids, honey for the cough.
-Patient: How long should it last?
-Doctor: Usually 3-4 weeks. Call if it gets worse or you develop a fever.
-```
-
-**Output (SOAP note):**
-```
-SUBJECTIVE:
-Patient presents with a 2-week history of dry cough, worse at night.
-Denies fever. Reports normal temperature.
-
-OBJECTIVE:
-Lungs: clear to auscultation.
-Vital signs: Not documented.
-
-ASSESSMENT:
-Acute cough, likely viral.
-
-PLAN:
-1. Rest and increased fluid intake
-2. Honey for symptomatic relief of cough
-3. Return if fever develops, symptoms worsen, or the cough lasts beyond 3-4 weeks
-```
-
----
-
-## Project structure
-
-```text
-MedicalProV1/
-├── medical-pro/                 # The Godot project (open this folder in Godot)
-│   ├── project.godot            # Project settings, main scene
-│   ├── medical_pro.gd           # UI wiring: buttons, status, copy and save
-│   ├── soap_logic.gd            # Testable logic: key loading, request, parsing, error messages
-│   ├── src/control.tscn         # The UI: two panels, theme, buttons, save dialog
-│   ├── tests/run_tests.gd       # 41 headless unit tests for soap_logic.gd
-│   ├── tools/capture.gd         # Renders the README screenshot
-│   └── icon.svg
-├── docs/screenshots/app.png     # Screenshot rendered by CI
-├── .github/workflows/ci.yml     # Lint plus a headless Godot import on every push
-├── LICENSE
-└── README.md
-```
-
----
-
-## Settings
-
-The values at the top of `soap_logic.gd` can be changed:
-
-| Constant | Default | What it does |
-|---|---|---|
-| `MODEL` | `gemini-3.1-flash-lite` | Which Gemini model to call |
-| `TEMPERATURE` | `0.1` | How much the wording varies. Lower is stricter |
-| `MAX_OUTPUT_TOKENS` | `1000` | Maximum length of the note. Raise to 2000 for long consultations |
-| `REQUEST_TIMEOUT_SECONDS` | `60` | How long to wait before giving up |
-| `PROMPT` | see file | The instruction sent with every transcript |
-
----
-
-## Error messages
-
-| Message | Meaning |
-|---|---|
-| No API key found | Neither `GEMINI_API_KEY` nor the key file is set. The message shows the file path |
-| Error: paste a transcript first | The input box is empty |
-| Error 401 / 403 | The key was refused. Create a new one in AI Studio |
-| Error 404 | The model name in `MODEL` does not exist for your key |
-| Error 429 | Rate limit reached. Wait a minute |
-| Request timed out | No answer within 60 seconds |
-| Could not reach the Gemini API | No internet connection or DNS failure |
-
----
-
-## Checks
-
-GitHub Actions runs on every push and pull request:
-
-- `gdlint` and `gdformat --check` from [gdtoolkit](https://github.com/Scony/godot-gdscript-toolkit)
-- a headless Godot 4.6 import of the project, which fails if any script or scene has an error
-- **41 unit tests** (`tests/run_tests.gd`) for request building, the note templates, the missing-section check, response parsing, error messages, API key loading and save paths. They check, for example, that the key is sent in a header and never appears in the URL, and that a malformed or empty Gemini response returns an empty note instead of crashing
-- a screenshot render: the app is started under a virtual display with software OpenGL, filled with the example, and saved as a PNG artifact
-
-To run the unit tests locally:
+108 logic checks and 136 screen checks run without a key or network:
 
 ```bash
 godot --headless --path medical-pro --script res://tests/run_tests.gd
+godot --headless --path medical-pro --script res://tests/run_ui_tests.gd
 ```
 
-### Why the logic is split out
-
-`medical_pro.gd` only connects buttons to actions. Everything that can go wrong with the API (building the request, reading the response, turning error codes into messages) lives in `soap_logic.gd` as static functions with no UI and no network calls, so it can be tested in milliseconds without a window or an API key.
-
-To run the lint locally:
-
-```bash
-pip install "gdtoolkit==4.*"
-gdlint medical-pro/
-gdformat --check medical-pro/
-```
-
----
-
-## Limitations
-
-- **Not a medical device.** Every note must be checked by a clinician before it is used.
-- **Data leaves the machine.** Transcripts are sent to Google's servers. Do not use real patient data unless your organisation has an agreement with Google that covers it.
-- **No storage.** Nothing is saved, so nothing is encrypted at rest either. Adding saving would need encryption.
-- **The model can make mistakes.** It can miss details or phrase things wrongly.
-
----
-
-## Ideas for next steps
-
-- Record audio and transcribe it inside the app
-- Editable prompt templates for different specialties
-- Export builds for Windows, macOS and Linux
-
----
-
-## Tech stack
-
-- **Engine:** Godot 4.6
-- **Language:** GDScript
-- **AI:** Google Gemini API (Flash-Lite model)
-- **HTTP:** Godot's built-in HTTPRequest node
-- **CI:** GitHub Actions, gdtoolkit, headless Godot unit tests, xvfb screenshot render
-
----
+GitHub Actions runs both, along with `gdlint`, `gdformat` and the web build, then publishes the demo from `main`.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The font, Schibsted Grotesk, is under the [Open Font License](medical-pro/fonts/OFL.txt).
 
-## Author
-
-**Mark Kinuthia** - [github.com/kinuthia-mark](https://github.com/kinuthia-mark)
+Made by [Mark Kinuthia](https://github.com/kinuthia-mark).

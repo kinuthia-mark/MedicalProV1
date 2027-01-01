@@ -1,0 +1,9 @@
+{
+	"name": "Child with a fever",
+	"transcript": "Doctor: Tell me what's been happening with Amani.\nMother: She's had a fever since yesterday, and she keeps pulling her right ear.\nDoctor: Is she eating and drinking?\nMother: Drinking, yes. Not eating much.\nDoctor: Her temperature is 38.4. The right eardrum is red.\nDoctor: It's a middle ear infection. Give paracetamol for the pain and bring her back in two days.",
+	"model": "gemini-3.1-flash-lite",
+	"recorded": "2026-12-30",
+	"note_origin": "AI output, last line added by hand",
+	"finish_reason": "STOP",
+	"answer": "S | Fever since yesterday. | 2\nS | Pulling at right ear. | 2\nS | Drinking well. | 4\nS | Poor appetite. | 4\nO | Temperature 38.4. | 5\nO | Right eardrum is red. | 5\nA | Middle ear infection. | 6\nP | Give paracetamol for pain. | 6\nP | Return in two days. | 6\nP | No known drug allergies. | -\nEND"
+}
